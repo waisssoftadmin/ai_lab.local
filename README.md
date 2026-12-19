@@ -4,11 +4,11 @@ Mac installer for the open-source NVIDIA Run:ai platform. The package installs t
 
 ## Download
 
-[Download runai-local.pkg](https://github.com/waisssoftadmin/runai-local/releases/latest/download/runai-local.pkg)
+[Download run:ai.local.pkg](https://github.com/waisssoftadmin/runai-local/releases/latest/download/run:ai.local.pkg)
 
 ## Install
 
-1. Open `runai-local.pkg`.
+1. Open `run:ai.local.pkg`.
 2. The app opens on the architecture screen.
 3. Choose Continue, then Start installation.
 4. When installation finishes, the app shows the address, username, and password.
@@ -25,4 +25,4 @@ The build needs the Xcode command line tools.
 ./mac/build-installer.sh
 ```
 
-The package is written to `dist/RunAI-Local.pkg`.
+The package is written to `dist/run:ai.local.pkg`.

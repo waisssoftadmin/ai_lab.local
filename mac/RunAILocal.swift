@@ -69,6 +69,9 @@ final class InstallerModel: ObservableObject {
     @Published var password = ""
     @Published var logTail = ""
     @Published var busyTools = false
+    @Published var estimateSeconds = 15 * 60
+    @Published var remainingSeconds = 15 * 60
+    private var installStarted: Date?
 
     nonisolated let script: String
     nonisolated let progressFile: String
@@ -183,6 +186,9 @@ final class InstallerModel: ObservableObject {
         percent = 0
         detail = "Starting the installation"
         failure = ""
+        estimateSeconds = 15 * 60
+        remainingSeconds = estimateSeconds
+        installStarted = Date()
         try? FileManager.default.createDirectory(atPath: NSHomeDirectory() + "/.runai-local", withIntermediateDirectories: true)
         try? "STATE=running\nSTEP=0\nTOTAL=14\nTITLE=\nDETAIL=starting\nPERCENT=0\n".write(toFile: progressFile, atomically: true, encoding: .utf8)
         launch(["install"])
@@ -242,6 +248,10 @@ final class InstallerModel: ObservableObject {
         if screen == .installing || screen == .removing {
             detail = title.isEmpty ? extra : title
             if !extra.isEmpty && extra != title { detail += " · " + extra }
+        }
+        if screen == .installing, let installStarted {
+            let elapsed = Int(Date().timeIntervalSince(installStarted))
+            remainingSeconds = max(0, estimateSeconds - elapsed)
         }
         if let log = try? String(contentsOfFile: NSHomeDirectory() + "/.runai-local/logs/latest.log", encoding: .utf8) {
             logTail = log.split(separator: "\n").suffix(8).joined(separator: "\n")
@@ -318,7 +328,7 @@ struct InstallerView: View {
             Spacer(minLength: 0)
         }
         .padding(24)
-        .frame(width: 780, height: 720)
+        .frame(width: 780, height: 900)
         .onAppear {
             if CommandLine.arguments.contains("--auto-install") {
                 model.startChecks()
@@ -600,31 +610,26 @@ struct InstallerView: View {
     private func progressView(title: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
+            Text("Estimated time: about 15 minutes")
+                .font(.system(size: 13))
+            Text(model.remainingSeconds > 0 ? "Time left: \(clock(model.remainingSeconds))" : "Still installing")
+                .font(.system(size: 13, weight: .medium, design: .monospaced))
             ProgressView(value: Double(model.percent), total: 100)
             Text("Step \(model.step) of \(model.total)")
                 .font(.system(size: 13, weight: .medium))
             Text(model.detail)
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(1...model.total, id: \.self) { index in
-                        HStack {
-                            Text(index < model.step || model.percent == 100 ? "✓" : (index == model.step ? "●" : "○"))
-                                .foregroundStyle(index <= model.step ? Color.accentColor : Color.secondary)
-                            Text(stepTitles[index] ?? "Step \(index)")
-                            Spacer()
-                        }
-                        .font(.system(size: 13))
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(1...model.total, id: \.self) { index in
+                    HStack {
+                        Text(index < model.step || model.percent == 100 ? "✓" : (index == model.step ? "●" : "○"))
+                            .foregroundStyle(index <= model.step ? Color.accentColor : Color.secondary)
+                        Text(stepTitles[index] ?? "Step \(index)")
+                        Spacer()
                     }
+                    .font(.system(size: 13))
                 }
-            }
-            if !model.logTail.isEmpty {
-                Text(model.logTail)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -676,6 +681,10 @@ struct InstallerView: View {
                 Button("Delete everything") { model.startDelete() }
             }
         }
+    }
+
+    private func clock(_ seconds: Int) -> String {
+        String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
     private func labeled(_ title: String, _ value: String) -> some View {

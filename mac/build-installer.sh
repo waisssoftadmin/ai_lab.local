@@ -50,6 +50,21 @@ pkgbuild --root "$PAYLOAD" \
 productbuild --distribution "$MAC/Distribution.xml" \
   --package-path "$BUILD" \
   --resources "$MAC" \
-  "$DIST/RunAI-Local.pkg"
+  "$BUILD/RunAILocal.pkg"
 
-echo "built $DIST/RunAI-Local.pkg"
+PKG="$DIST/run:ai.local.pkg"
+cp "$BUILD/RunAILocal.pkg" "$PKG"
+swift - "$BUILD/icon-1024.png" "$PKG" <<'SWIFT'
+import AppKit
+let args = CommandLine.arguments
+guard let image = NSImage(contentsOfFile: args[1]) else {
+    fputs("package icon image missing\n", stderr)
+    exit(1)
+}
+if !NSWorkspace.shared.setIcon(image, forFile: args[2], options: []) {
+    fputs("could not set the package icon\n", stderr)
+    exit(1)
+}
+SWIFT
+
+echo "built $PKG"
