@@ -334,8 +334,40 @@ PY
   fi
 }
 
+ensure_homebrew() {
+  if command -v brew >/dev/null 2>&1; then
+    return 0
+  fi
+  info "Homebrew is missing; installing it"
+  local helper_dir askpass installer
+  helper_dir="$(mktemp -d "${TMPDIR:-/tmp}/runai-brew.XXXXXX")"
+  askpass="${helper_dir}/askpass"
+  installer="${helper_dir}/install.sh"
+  cat >"$askpass" <<'EOF'
+#!/bin/bash
+osascript -e 'text returned of (display dialog "run:ai.local needs the Mac password to install Homebrew." default answer "" with hidden answer buttons {"Cancel", "Install"} default button "Install" with title "run:ai.local")'
+EOF
+  chmod 700 "$askpass"
+  curl -fsSL --retry 3 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$installer" >>"$LOG_FILE" 2>&1 \
+    || { rm -rf "$helper_dir"; fail "could not download the Homebrew installer"; }
+  info "Homebrew may ask for the Mac password, and it installs the Command Line Tools when they are missing"
+  if ! SUDO_ASKPASS="$askpass" NONINTERACTIVE=1 /bin/bash "$installer" >>"$LOG_FILE" 2>&1; then
+    rm -rf "$helper_dir"
+    fail "Homebrew could not be installed"
+  fi
+  rm -rf "$helper_dir"
+  if [[ -x /opt/homebrew/bin/brew ]]; then
+    eval "$(/opt/homebrew/bin/brew shellenv)"
+  elif [[ -x /usr/local/bin/brew ]]; then
+    eval "$(/usr/local/bin/brew shellenv)"
+  fi
+  hash -r
+  command -v brew >/dev/null 2>&1 || fail "Homebrew was installed but brew is not available"
+  ok "Homebrew installed at $(command -v brew)"
+}
+
 ensure_prerequisites() {
-  command -v brew >/dev/null 2>&1 || fail "Homebrew is missing. Install it from https://brew.sh and run the installer again."
+  ensure_homebrew
   local formula
   for formula in kind kubernetes-cli helm docker; do
     if ! brew list --formula "$formula" >/dev/null 2>&1; then
@@ -1043,7 +1075,7 @@ do_check() {
       report "$t" 0 "missing"
     fi
   done
-  if command -v brew >/dev/null 2>&1; then report brew 1 "$(command -v brew)"; else report brew 0 "missing"; fi
+  if command -v brew >/dev/null 2>&1; then report brew 1 "$(command -v brew)"; else report brew 0 "will be installed"; fi
   if docker info >/dev/null 2>&1; then
     local cpus mem
     cpus=$(docker info --format '{{.NCPU}}')

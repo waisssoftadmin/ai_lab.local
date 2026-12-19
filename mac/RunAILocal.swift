@@ -132,7 +132,7 @@ final class InstallerModel: ObservableObject {
             let items = Self.parseChecks(output)
             DispatchQueue.main.async {
                 self.checks = items
-                let blockingIds = Set(["brew", "disk", "network", "ports"])
+                let blockingIds = Set(["disk", "network", "ports"])
                 let blocking = items.contains { !$0.ok && blockingIds.contains($0.id) }
                 if blocking {
                     self.screen = .blocked
@@ -173,6 +173,12 @@ final class InstallerModel: ObservableObject {
                     timer.invalidate()
                 }
             }
+        }
+    }
+
+    var canDelete: Bool {
+        componentCheckIds.contains { id in
+            checks.first(where: { $0.id == id })?.ok == true
         }
     }
 
@@ -361,7 +367,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("run:ai.local")
                 .font(.arial(26, weight: .semibold))
-            Text("Installs Docker, kind, kubectl, Helm, and the full Run:ai platform on this Mac. When it finishes, the login details are shown here.")
+            Text("Installs Homebrew when it is missing, then Docker, kind, kubectl, Helm, and the full Run:ai platform on this Mac. When it finishes, the login details are shown here.")
                 .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -603,7 +609,7 @@ struct InstallerView: View {
 
     private var checksView: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(model.screen == .ready ? "You can install. Missing tools, including Docker, are installed first." : "Something is missing before installation.")
+            Text(model.screen == .ready ? "You can install. Missing tools, including Homebrew and Docker, are installed first." : "Something is missing before installation.")
                 .font(.arial(13, weight: .semibold))
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -665,6 +671,7 @@ struct InstallerView: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.screen != .ready)
                 Button("Delete everything") { model.startDelete() }
+                    .disabled(!model.canDelete)
             }
         }
     }
