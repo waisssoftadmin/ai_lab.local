@@ -1,6 +1,13 @@
 import SwiftUI
 import AppKit
 
+extension Font {
+    static func arial(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .custom("Arial", size: size).weight(weight)
+    }
+}
+
+
 struct CheckItem: Identifiable {
     let id: String
     let ok: Bool
@@ -337,6 +344,7 @@ struct InstallerView: View {
             content(scrollingComponents: drawerNeedsScroll)
         }
         .padding(16)
+        .font(.arial(13))
         .frame(width: 780, alignment: .topLeading)
         .frame(height: drawerNeedsScroll || (logScreen && logOpen) ? cap : nil, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: !(drawerNeedsScroll || (logScreen && logOpen)))
@@ -352,9 +360,9 @@ struct InstallerView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("run:ai.local")
-                .font(.system(size: 26, weight: .semibold))
+                .font(.arial(26, weight: .semibold))
             Text("Installs Docker, kind, kubectl, Helm, and the full Run:ai platform on this Mac. When it finishes, the login details are shown here.")
-                .font(.system(size: 13))
+                .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -383,7 +391,7 @@ struct InstallerView: View {
             failureView
         case .removed:
             VStack(alignment: .leading, spacing: 12) {
-                Text("Run:ai, Docker, kind, kubectl, and Helm were removed from this Mac.").font(.title3)
+                Text("Run:ai, Docker, kind, kubectl, and Helm were removed from this Mac.").font(.arial(15, weight: .semibold))
                 Button("Check again") { model.startChecks() }
             }
         }
@@ -392,9 +400,9 @@ struct InstallerView: View {
     private func architectureView(scrollingComponents: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What will be installed")
-                .font(.headline)
+                .font(.arial(13, weight: .semibold))
             Text("Each box sits inside the box around it. Docker Desktop runs on this Mac, and every Run:ai service runs as a container inside Docker.")
-                .font(.system(size: 13))
+                .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             architectureDiagram
@@ -417,14 +425,14 @@ struct InstallerView: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: componentsOpen ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.arial(11, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 12)
                     Text("Components")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.arial(13, weight: .semibold))
                     Spacer()
                     Text(componentsOpen ? "Hide" : "Show")
-                        .font(.system(size: 12))
+                        .font(.arial(12))
                         .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 12)
@@ -494,16 +502,16 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.arial(12, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 22, height: 22)
                     .background(color)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.arial(12, weight: .semibold))
                     Text(detail)
-                        .font(.system(size: 11))
+                        .font(.arial(11))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -519,16 +527,16 @@ struct InstallerView: View {
     private func containerChip(_ icon: String, _ color: Color, _ title: String, _ detail: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.arial(12, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 24, height: 24)
                 .background(color)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.arial(12, weight: .semibold))
                 Text(detail)
-                    .font(.system(size: 11))
+                    .font(.arial(11))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -541,7 +549,7 @@ struct InstallerView: View {
 
     private func diagramArrow(_ color: Color) -> some View {
         Image(systemName: "arrow.down")
-            .font(.system(size: 13, weight: .semibold))
+            .font(.arial(13, weight: .semibold))
             .foregroundStyle(color)
             .frame(maxWidth: .infinity)
     }
@@ -549,16 +557,16 @@ struct InstallerView: View {
     private func diagramBox(_ icon: String, _ color: Color, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .center, spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.arial(16, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(color)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.arial(13, weight: .semibold))
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(.arial(12))
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -572,14 +580,14 @@ struct InstallerView: View {
     private func componentNote(_ icon: String, _ color: Color, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.arial(13, weight: .semibold))
                 .foregroundStyle(color)
                 .frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.arial(13, weight: .semibold))
                 Text(detail)
-                    .font(.system(size: 12))
+                    .font(.arial(12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -596,23 +604,23 @@ struct InstallerView: View {
     private var checksView: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.screen == .ready ? "You can install. Missing tools, including Docker, are installed first." : "Something is missing before installation.")
-                .font(.headline)
+                .font(.arial(13, weight: .semibold))
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Resources")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.arial(13, weight: .semibold))
                     ForEach(resourceCheckIds, id: \.self) { id in
                         if let item = model.checks.first(where: { $0.id == id }) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text(item.ok ? "✓" : "–")
                                     .foregroundStyle(item.ok ? Color.green : Color.secondary)
-                                    .font(.system(size: 14, weight: .bold))
+                                    .font(.arial(14, weight: .bold))
                                     .frame(width: 16, alignment: .leading)
                                 Text(checkTitles[item.id] ?? item.id)
                                     .frame(width: 160, alignment: .leading)
                                 Text(item.detail)
                                     .foregroundStyle(.secondary)
-                                    .font(.system(size: 12, design: .monospaced))
+                                    .font(.arial(12))
                                 Spacer()
                             }
                         }
@@ -620,7 +628,7 @@ struct InstallerView: View {
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Components to install")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.arial(13, weight: .semibold))
                     ForEach(componentCheckIds, id: \.self) { id in
                         if let item = model.checks.first(where: { $0.id == id }) {
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -631,7 +639,7 @@ struct InstallerView: View {
                                 if item.ok && !item.detail.isEmpty && item.detail != "Installed" && item.detail != "found" {
                                     Text(item.detail)
                                         .foregroundStyle(.secondary)
-                                        .font(.system(size: 12, design: .monospaced))
+                                        .font(.arial(12))
                                 }
                                 Spacer()
                             }
@@ -641,7 +649,7 @@ struct InstallerView: View {
             }
             if !model.username.isEmpty && model.screen == .ready {
                 Text("Run:ai is already installed. You can install again, or open the login details.")
-                    .font(.system(size: 12))
+                    .font(.arial(12))
                     .foregroundStyle(.secondary)
             }
             HStack {
@@ -663,16 +671,16 @@ struct InstallerView: View {
 
     private func progressView(title: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.headline)
+            Text(title).font(.arial(13, weight: .semibold))
             Text("Estimated time: about 15 minutes")
-                .font(.system(size: 13))
+                .font(.arial(13))
             Text(model.remainingSeconds > 0 ? "Time left: \(clock(model.remainingSeconds))" : "Still installing")
-                .font(.system(size: 13, weight: .medium, design: .monospaced))
+                .font(.arial(13, weight: .medium))
             ProgressView(value: Double(model.percent), total: 100)
             Text("Step \(model.step) of \(model.total)")
-                .font(.system(size: 13, weight: .medium))
+                .font(.arial(13, weight: .medium))
             Text(model.detail)
-                .font(.system(size: 13))
+                .font(.arial(13))
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(1...model.total, id: \.self) { index in
@@ -682,7 +690,7 @@ struct InstallerView: View {
                         Text(stepTitles[index] ?? "Step \(index)")
                         Spacer()
                     }
-                    .font(.system(size: 13))
+                    .font(.arial(13))
                 }
             }
             logPanel
@@ -704,14 +712,14 @@ struct InstallerView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: logOpen ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.arial(11, weight: .semibold))
                             .foregroundStyle(.secondary)
                             .frame(width: 12)
                         Text("Log")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.arial(12, weight: .semibold))
                         Spacer()
                         Text(logOpen ? "Hide" : "Show")
-                            .font(.system(size: 12))
+                            .font(.arial(12))
                             .foregroundStyle(.secondary)
                     }
                     .contentShape(Rectangle())
@@ -727,7 +735,7 @@ struct InstallerView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         Text(displayedLog)
-                            .font(.system(size: 11, design: .monospaced))
+                            .font(.arial(11))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
@@ -761,15 +769,15 @@ struct InstallerView: View {
     private var successView: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Installation finished successfully")
-                .font(.title2.weight(.semibold))
+                .font(.arial(17, weight: .semibold))
             Text("The Run:ai interface opened in the browser. Sign in with the username and password below.")
                 .foregroundStyle(.secondary)
             labeled("Address", model.url)
             labeled("Username", model.username)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Password").font(.headline)
+                Text("Password").font(.arial(13, weight: .semibold))
                 Text(model.password)
-                    .font(.system(size: 14, design: .monospaced))
+                    .font(.arial(14))
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -777,7 +785,7 @@ struct InstallerView: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3)))
             }
             Text("The site uses a local certificate. If the browser shows a warning, continue to the site.")
-                .font(.system(size: 12))
+                .font(.arial(12))
                 .foregroundStyle(.secondary)
             HStack {
                 Button("Copy password") { model.copyPassword() }
@@ -791,7 +799,7 @@ struct InstallerView: View {
 
     private var failureView: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Installation did not finish").font(.title2.weight(.semibold))
+            Text("Installation did not finish").font(.arial(17, weight: .semibold))
             Text(model.failure).foregroundStyle(.red)
             logPanel
             HStack {
@@ -810,9 +818,9 @@ struct InstallerView: View {
 
     private func labeled(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
+            Text(title).font(.arial(13, weight: .semibold))
             Text(value)
-                .font(.system(size: 14, design: .monospaced))
+                .font(.arial(14))
                 .textSelection(.enabled)
         }
     }
