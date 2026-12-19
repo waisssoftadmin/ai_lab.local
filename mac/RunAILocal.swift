@@ -321,16 +321,22 @@ struct InstallerView: View {
     @StateObject private var model = InstallerModel()
     @State private var componentsOpen = false
 
+    private var drawerNeedsScroll: Bool {
+        componentsOpen && model.screen == .architecture
+    }
+
     var body: some View {
+        let cap = InstallerWindow.height
         VStack(alignment: .leading, spacing: 16) {
             header
             Divider()
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            content(scrollingComponents: drawerNeedsScroll)
         }
         .padding(16)
-        .frame(width: 780, height: InstallerWindow.height, alignment: .topLeading)
-        .background(InstallerWindowSizer())
+        .frame(width: 780, alignment: .topLeading)
+        .frame(height: drawerNeedsScroll ? cap : nil, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: !drawerNeedsScroll)
+        .background(InstallerWindowSizer(maxHeight: cap + 32))
         .onAppear {
             if CommandLine.arguments.contains("--auto-install") {
                 model.startChecks()
@@ -351,10 +357,10 @@ struct InstallerView: View {
     }
 
     @ViewBuilder
-    private var content: some View {
+    private func content(scrollingComponents: Bool) -> some View {
         switch model.screen {
         case .architecture:
-            architectureView
+            architectureView(scrollingComponents: scrollingComponents)
         case .checking:
             statusLine("Checking what this installation needs…")
         case .ready, .blocked:
@@ -375,7 +381,7 @@ struct InstallerView: View {
         }
     }
 
-    private var architectureView: some View {
+    private func architectureView(scrollingComponents: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What will be installed")
                 .font(.headline)
@@ -384,17 +390,17 @@ struct InstallerView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             architectureDiagram
-            componentsDrawer
+            componentsDrawer(scrolling: scrollingComponents)
             HStack {
                 Spacer()
                 Button("Continue") { model.startChecks() }
                     .keyboardShortcut(.defaultAction)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: scrollingComponents ? .infinity : nil, alignment: .topLeading)
     }
 
-    private var componentsDrawer: some View {
+    private func componentsDrawer(scrolling: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 withAnimation(.easeInOut(duration: 0.18)) {
@@ -420,28 +426,36 @@ struct InstallerView: View {
             .buttonStyle(.plain)
             if componentsOpen {
                 Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        componentNote("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Installed on this Mac. It runs the containers. The Kubernetes node itself is one Docker container named runai-full-control-plane.")
-                        componentNote("terminal.fill", Color(red: 0.20, green: 0.36, blue: 0.62), "kind, kubectl, and Helm", "These commands stay on the Mac. kind creates the Docker container that holds the cluster. kubectl and Helm install the services into it.")
-                        componentNote("arrow.triangle.branch", Color(red: 0.05, green: 0.52, blue: 0.55), "Ingress", "A container inside the cluster. It receives browser traffic from ports 80 and 443 on this Mac.")
-                        componentNote("chart.xyaxis.line", Color(red: 0.78, green: 0.45, blue: 0.08), "Prometheus", "Containers inside the cluster that collect metrics. Grafana and Alertmanager stay off on this laptop.")
-                        componentNote("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "Containers inside the cluster. The fake GPU operator presents 4 NVIDIA-A10 GPUs without a physical GPU.")
-                        componentNote("square.grid.2x2.fill", Color(red: 0.18, green: 0.55, blue: 0.24), "Run:ai control plane", "Containers inside the cluster. They provide the interface, users, projects, and cluster registration.")
-                        componentNote("server.rack", Color(red: 0.28, green: 0.38, blue: 0.72), "Run:ai cluster services", "Containers inside the same cluster. They connect it to the control plane and run the workloads.")
-                        componentNote("lock.shield.fill", Color(red: 0.42, green: 0.32, blue: 0.62), "Local certificate", "Created on this Mac. The interface is served at https://runai.localhost.")
+                if scrolling {
+                    ScrollView {
+                        componentNotes
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    componentNotes
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: componentsOpen ? .infinity : nil, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: scrolling && componentsOpen ? .infinity : nil, alignment: .topLeading)
         .background(Color(nsColor: .controlBackgroundColor))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.28)))
         .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var componentNotes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            componentNote("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Installed on this Mac. It runs the containers. The Kubernetes node itself is one Docker container named runai-full-control-plane.")
+            componentNote("terminal.fill", Color(red: 0.20, green: 0.36, blue: 0.62), "kind, kubectl, and Helm", "These commands stay on the Mac. kind creates the Docker container that holds the cluster. kubectl and Helm install the services into it.")
+            componentNote("arrow.triangle.branch", Color(red: 0.05, green: 0.52, blue: 0.55), "Ingress", "A container inside the cluster. It receives browser traffic from ports 80 and 443 on this Mac.")
+            componentNote("chart.xyaxis.line", Color(red: 0.78, green: 0.45, blue: 0.08), "Prometheus", "Containers inside the cluster that collect metrics. Grafana and Alertmanager stay off on this laptop.")
+            componentNote("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "Containers inside the cluster. The fake GPU operator presents 4 NVIDIA-A10 GPUs without a physical GPU.")
+            componentNote("square.grid.2x2.fill", Color(red: 0.18, green: 0.55, blue: 0.24), "Run:ai control plane", "Containers inside the cluster. They provide the interface, users, projects, and cluster registration.")
+            componentNote("server.rack", Color(red: 0.28, green: 0.38, blue: 0.72), "Run:ai cluster services", "Containers inside the same cluster. They connect it to the control plane and run the workloads.")
+            componentNote("lock.shield.fill", Color(red: 0.42, green: 0.32, blue: 0.62), "Local certificate", "Created on this Mac. The interface is served at https://runai.localhost.")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var architectureDiagram: some View {
@@ -743,32 +757,37 @@ enum InstallerWindow {
 }
 
 struct InstallerWindowSizer: NSViewRepresentable {
+    var maxHeight: CGFloat
+
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { Self.apply(view.window) }
+        DispatchQueue.main.async { Self.apply(view.window, maxHeight: maxHeight) }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async { Self.apply(nsView.window) }
+        DispatchQueue.main.async { Self.apply(nsView.window, maxHeight: maxHeight) }
     }
 
-    static func apply(_ window: NSWindow?) {
+    static func apply(_ window: NSWindow?, maxHeight: CGFloat) {
         guard let window, let screen = window.screen ?? NSScreen.main else { return }
-        let height = min(screen.frame.height * 0.95, screen.visibleFrame.height)
+        let limit = min(maxHeight, screen.frame.height * 0.95, screen.visibleFrame.height)
         var frame = window.frame
-        let top = frame.maxY
-        frame.size.width = 780
-        frame.size.height = height
-        frame.origin.y = top - height
-        let visible = screen.visibleFrame
-        if frame.maxY > visible.maxY { frame.origin.y = visible.maxY - frame.height }
-        if frame.minY < visible.minY { frame.origin.y = visible.minY }
-        if abs(window.frame.height - frame.height) > 0.5 || abs(window.frame.width - frame.width) > 0.5 {
+        if frame.height > limit + 0.5 {
+            let top = frame.maxY
+            frame.size.height = limit
+            frame.origin.y = top - limit
             window.setFrame(frame, display: true)
         }
-        window.minSize = NSSize(width: 780, height: height)
-        window.maxSize = NSSize(width: 780, height: height)
+        let visible = screen.visibleFrame
+        if window.frame.maxY > visible.maxY || window.frame.minY < visible.minY {
+            var fitted = window.frame
+            if fitted.maxY > visible.maxY { fitted.origin.y = visible.maxY - fitted.height }
+            if fitted.minY < visible.minY { fitted.origin.y = visible.minY }
+            window.setFrame(fitted, display: true)
+        }
+        window.minSize = NSSize(width: 780, height: 240)
+        window.maxSize = NSSize(width: 780, height: limit)
     }
 }
 
