@@ -4,11 +4,13 @@ Mac installer for the open-source NVIDIA Run:ai platform. The package installs t
 
 ## Download
 
-[Download run.ai.local.pkg](https://github.com/waisssoftadmin/runai-local/releases/latest/download/run.ai.local.pkg)
+[Download run.ai.local.zip](https://github.com/waisssoftadmin/runai-local/releases/latest/download/run.ai.local.zip)
+
+The zip keeps the package icon. After extracting it, open `run:ai.local.pkg`.
 
 ## Install
 
-1. Open `run:ai.local.pkg`.
+1. Extract the zip and open `run:ai.local.pkg`.
 2. The app opens on the architecture screen.
 3. Choose Continue, then Start installation.
 4. When installation finishes, the app shows the address, username, and password.
