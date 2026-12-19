@@ -4,7 +4,7 @@ Mac installer for the open-source NVIDIA Run:ai platform. The package installs t
 
 ## Download
 
-[Download run:ai.local.pkg](https://github.com/waisssoftadmin/runai-local/releases/latest/download/run:ai.local.pkg)
+[Download run.ai.local.pkg](https://github.com/waisssoftadmin/runai-local/releases/latest/download/run.ai.local.pkg)
 
 ## Install
 
