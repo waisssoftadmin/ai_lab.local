@@ -319,6 +319,7 @@ final class InstallerModel: ObservableObject {
 struct InstallerView: View {
     @StateObject private var model = InstallerModel()
     @State private var componentsOpen = false
+    @State private var logOpen = true
 
     private var drawerNeedsScroll: Bool {
         componentsOpen && model.screen == .architecture
@@ -337,8 +338,8 @@ struct InstallerView: View {
         }
         .padding(16)
         .frame(width: 780, alignment: .topLeading)
-        .frame(height: drawerNeedsScroll || logScreen ? cap : nil, alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: !(drawerNeedsScroll || logScreen))
+        .frame(height: drawerNeedsScroll || (logScreen && logOpen) ? cap : nil, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: !(drawerNeedsScroll || (logScreen && logOpen)))
         .background(InstallerWindowSizer(maxHeight: cap + 32))
         .onAppear {
             if CommandLine.arguments.contains("--auto-install") {
@@ -375,6 +376,7 @@ struct InstallerView: View {
                 statusLine("Removing Run:ai, Docker, kind, kubectl, and Helm…")
                 logPanel
             }
+            .frame(maxWidth: .infinity, maxHeight: logOpen ? .infinity : nil, alignment: .topLeading)
         case .success:
             successView
         case .failed:
@@ -676,7 +678,7 @@ struct InstallerView: View {
                 ForEach(1...model.total, id: \.self) { index in
                     HStack {
                         Text(index < model.step || model.percent == 100 ? "✓" : (index == model.step ? "●" : "○"))
-                            .foregroundStyle(index <= model.step ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(stepMarkColor(index))
                         Text(stepTitles[index] ?? "Step \(index)")
                         Spacer()
                     }
@@ -685,39 +687,62 @@ struct InstallerView: View {
             }
             logPanel
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: logOpen ? .infinity : nil, alignment: .topLeading)
+    }
+
+    private func stepMarkColor(_ index: Int) -> Color {
+        if index < model.step || model.percent == 100 { return Color.green }
+        if index == model.step { return Color.accentColor }
+        return Color.secondary
     }
 
     private var logPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("Log")
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer()
+            HStack(spacing: 8) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) { logOpen.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: logOpen ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 12)
+                        Text("Log")
+                            .font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Text(logOpen ? "Hide" : "Show")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
                 Button(model.logCopied ? "Copied" : "Copy log") { model.copyLog() }
                     .disabled(model.logText.isEmpty)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            Divider()
-            ScrollViewReader { proxy in
-                ScrollView {
-                    Text(displayedLog)
-                        .font(.system(size: 11, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                        .id("log-end")
-                }
-                .onChange(of: model.logText) { _, _ in
-                    proxy.scrollTo("log-end", anchor: .bottom)
-                }
-                .onAppear {
-                    proxy.scrollTo("log-end", anchor: .bottom)
+            if logOpen {
+                Divider()
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        Text(displayedLog)
+                            .font(.system(size: 11, design: .monospaced))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(10)
+                            .id("log-end")
+                    }
+                    .onChange(of: model.logText) { _, _ in
+                        proxy.scrollTo("log-end", anchor: .bottom)
+                    }
+                    .onAppear {
+                        proxy.scrollTo("log-end", anchor: .bottom)
+                    }
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, minHeight: logOpen ? 150 : nil, maxHeight: logOpen ? .infinity : nil)
         .background(Color(nsColor: .textBackgroundColor))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.28)))
         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -776,6 +801,7 @@ struct InstallerView: View {
                 Button("Delete everything") { model.startDelete() }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: logOpen ? .infinity : nil, alignment: .topLeading)
     }
 
     private func clock(_ seconds: Int) -> String {
