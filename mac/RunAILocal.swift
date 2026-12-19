@@ -939,6 +939,8 @@ enum AboutPanel {
         let window = NSWindow(contentViewController: hosting)
         window.title = "About run:ai.local"
         window.styleMask = [.titled, .closable]
+        window.appearance = NSAppearance(named: .aqua)
+        window.backgroundColor = .white
         window.isReleasedWhenClosed = false
         window.setContentSize(hosting.view.fittingSize)
         window.center()
@@ -955,23 +957,21 @@ struct AboutView: View {
                 Image(nsImage: logo)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 340)
+                    .frame(width: 210)
                     .accessibilityLabel("WAISSSOFT")
             }
-            Text("Innovative Software Solutions")
-                .font(.arial(13))
-                .foregroundStyle(Color.white.opacity(0.82))
             Text("run:ai.local")
                 .font(.arial(15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.black)
             Text("Version \(appVersion)")
                 .font(.arial(12))
-                .foregroundStyle(Color.white.opacity(0.72))
+                .foregroundStyle(Color.black.opacity(0.62))
         }
         .padding(.horizontal, 28)
-        .padding(.vertical, 24)
-        .frame(width: 400)
-        .background(Color.black)
+        .padding(.vertical, 22)
+        .frame(width: 320)
+        .background(Color.white)
+        .preferredColorScheme(.light)
     }
 
     private var appVersion: String {

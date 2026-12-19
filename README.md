@@ -1,6 +1,6 @@
 # run:ai.local
 
-Mac installer for the open-source NVIDIA Run:ai platform, published by WAISSSOFT. The current app version is 1.0.9. The package installs the `run:ai.local` app. The app shows the local architecture, checks this Mac, installs Docker and the other required tools when they are missing, and then installs the full platform.
+Mac installer for the open-source NVIDIA Run:ai platform, published by WAISSSOFT. The current app version is 1.0.10. The package installs the `run:ai.local` app. The app shows the local architecture, checks this Mac, installs Docker and the other required tools when they are missing, and then installs the full platform.
 
 ## Download
 
