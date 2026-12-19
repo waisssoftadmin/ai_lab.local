@@ -15,6 +15,7 @@ swiftc -O -parse-as-library -framework SwiftUI -framework AppKit \
   -o "$APP/Contents/MacOS/RunAILocal" "$MAC/RunAILocal.swift"
 
 cp "$MAC/Info.plist" "$APP/Contents/Info.plist"
+cp "$MAC/waisssoft-logo.png" "$APP/Contents/Resources/waisssoft-logo.png"
 cp "$ROOT/install-runai-full.sh" "$APP/Contents/Resources/install-runai-full.sh"
 chmod 755 "$APP/Contents/Resources/install-runai-full.sh" "$APP/Contents/MacOS/RunAILocal"
 
@@ -42,7 +43,7 @@ chmod 755 "$SCRIPTS/postinstall"
 cp -R "$APP" "$PAYLOAD/"
 pkgbuild --root "$PAYLOAD" \
   --identifier com.local.runai.installer \
-  --version 1.0 \
+  --version 1.0.9 \
   --install-location /Applications \
   --scripts "$SCRIPTS" \
   "$BUILD/RunAILocal-component.pkg"

@@ -876,12 +876,110 @@ struct InstallerWindowSizer: NSViewRepresentable {
     }
 }
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AboutPanel.install()
+    }
+}
+
+extension NSApplication {
+    @objc func runai_orderFrontStandardAboutPanel(_ sender: Any?) {
+        AboutPanel.show()
+    }
+
+    @objc func runai_orderFrontStandardAboutPanel(options: [NSApplication.AboutPanelOptionKey: Any]) {
+        AboutPanel.show()
+    }
+}
+
 @main
 struct RunAILocalApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup("run:ai.local") {
             InstallerView()
         }
         .windowResizability(.contentSize)
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About run:ai.local") {
+                    AboutPanel.show()
+                }
+            }
+        }
+    }
+}
+
+enum AboutPanel {
+    private static var window: NSWindow?
+    private static var installed = false
+
+    static func install() {
+        guard !installed else { return }
+        installed = true
+        let pairs: [(Selector, Selector)] = [
+            (#selector(NSApplication.orderFrontStandardAboutPanel(_:)), #selector(NSApplication.runai_orderFrontStandardAboutPanel(_:))),
+            (#selector(NSApplication.orderFrontStandardAboutPanel(options:)), #selector(NSApplication.runai_orderFrontStandardAboutPanel(options:)))
+        ]
+        for (original, replacement) in pairs {
+            guard let originalMethod = class_getInstanceMethod(NSApplication.self, original),
+                  let replacementMethod = class_getInstanceMethod(NSApplication.self, replacement) else { continue }
+            method_exchangeImplementations(originalMethod, replacementMethod)
+        }
+    }
+
+    static func show() {
+        if let window {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let hosting = NSHostingController(rootView: AboutView())
+        let window = NSWindow(contentViewController: hosting)
+        window.title = "About run:ai.local"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.setContentSize(hosting.view.fittingSize)
+        window.center()
+        self.window = window
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+struct AboutView: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            if let logo = waisssoftLogo {
+                Image(nsImage: logo)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 340)
+                    .accessibilityLabel("WAISSSOFT")
+            }
+            Text("Innovative Software Solutions")
+                .font(.arial(13))
+                .foregroundStyle(Color.white.opacity(0.82))
+            Text("run:ai.local")
+                .font(.arial(15, weight: .semibold))
+                .foregroundStyle(.white)
+            Text("Version \(appVersion)")
+                .font(.arial(12))
+                .foregroundStyle(Color.white.opacity(0.72))
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 24)
+        .frame(width: 400)
+        .background(Color.black)
+    }
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    }
+
+    private var waisssoftLogo: NSImage? {
+        guard let url = Bundle.main.url(forResource: "waisssoft-logo", withExtension: "png") else { return nil }
+        return NSImage(contentsOf: url)
     }
 }
