@@ -326,11 +326,11 @@ struct InstallerView: View {
             header
             Divider()
             content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(16)
-        .frame(width: 780, alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(DisableWindowScroll())
+        .frame(width: 780, height: InstallerWindow.height, alignment: .topLeading)
+        .background(InstallerWindowSizer())
         .onAppear {
             if CommandLine.arguments.contains("--auto-install") {
                 model.startChecks()
@@ -391,6 +391,7 @@ struct InstallerView: View {
                     .keyboardShortcut(.defaultAction)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private var componentsDrawer: some View {
@@ -419,21 +420,25 @@ struct InstallerView: View {
             .buttonStyle(.plain)
             if componentsOpen {
                 Divider()
-                VStack(alignment: .leading, spacing: 3) {
-                    componentNote("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Runs the containers on this Mac. The cluster node is the container runai-full-control-plane.")
-                    componentNote("terminal.fill", Color(red: 0.20, green: 0.36, blue: 0.62), "kind, kubectl, and Helm", "Commands on the Mac. kind creates the cluster container. kubectl and Helm install the services.")
-                    componentNote("arrow.triangle.branch", Color(red: 0.05, green: 0.52, blue: 0.55), "Ingress", "A container in the cluster. It receives browser traffic from ports 80 and 443.")
-                    componentNote("chart.xyaxis.line", Color(red: 0.78, green: 0.45, blue: 0.08), "Prometheus", "Containers in the cluster that collect metrics. Grafana and Alertmanager stay off.")
-                    componentNote("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "Containers in the cluster. The fake GPU operator presents 4 NVIDIA-A10 GPUs.")
-                    componentNote("square.grid.2x2.fill", Color(red: 0.18, green: 0.55, blue: 0.24), "Run:ai control plane", "Containers in the cluster for the interface, users, projects, and registration.")
-                    componentNote("server.rack", Color(red: 0.28, green: 0.38, blue: 0.72), "Run:ai cluster services", "Containers in the same cluster. They connect it to the control plane and run workloads.")
-                    componentNote("lock.shield.fill", Color(red: 0.42, green: 0.32, blue: 0.62), "Local certificate", "Created on this Mac. The interface is served at https://runai.localhost.")
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        componentNote("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Installed on this Mac. It runs the containers. The Kubernetes node itself is one Docker container named runai-full-control-plane.")
+                        componentNote("terminal.fill", Color(red: 0.20, green: 0.36, blue: 0.62), "kind, kubectl, and Helm", "These commands stay on the Mac. kind creates the Docker container that holds the cluster. kubectl and Helm install the services into it.")
+                        componentNote("arrow.triangle.branch", Color(red: 0.05, green: 0.52, blue: 0.55), "Ingress", "A container inside the cluster. It receives browser traffic from ports 80 and 443 on this Mac.")
+                        componentNote("chart.xyaxis.line", Color(red: 0.78, green: 0.45, blue: 0.08), "Prometheus", "Containers inside the cluster that collect metrics. Grafana and Alertmanager stay off on this laptop.")
+                        componentNote("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "Containers inside the cluster. The fake GPU operator presents 4 NVIDIA-A10 GPUs without a physical GPU.")
+                        componentNote("square.grid.2x2.fill", Color(red: 0.18, green: 0.55, blue: 0.24), "Run:ai control plane", "Containers inside the cluster. They provide the interface, users, projects, and cluster registration.")
+                        componentNote("server.rack", Color(red: 0.28, green: 0.38, blue: 0.72), "Run:ai cluster services", "Containers inside the same cluster. They connect it to the control plane and run the workloads.")
+                        componentNote("lock.shield.fill", Color(red: 0.42, green: 0.32, blue: 0.62), "Local certificate", "Created on this Mac. The interface is served at https://runai.localhost.")
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: componentsOpen ? .infinity : nil, alignment: .topLeading)
         .background(Color(nsColor: .controlBackgroundColor))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.28)))
         .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -554,7 +559,7 @@ struct InstallerView: View {
                 Text(detail)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -728,30 +733,42 @@ struct InstallerView: View {
     }
 }
 
-struct DisableWindowScroll: NSViewRepresentable {
+enum InstallerWindow {
+    static var height: CGFloat {
+        guard let screen = NSScreen.main else { return 760 }
+        let capped = screen.frame.height * 0.95
+        let visible = screen.visibleFrame.height
+        return max(480, min(capped, visible) - 32)
+    }
+}
+
+struct InstallerWindowSizer: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { Self.lock(view.window) }
+        DispatchQueue.main.async { Self.apply(view.window) }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async { Self.lock(nsView.window) }
+        DispatchQueue.main.async { Self.apply(nsView.window) }
     }
 
-    static func lock(_ window: NSWindow?) {
-        guard let window, let content = window.contentView else { return }
-        func walk(_ view: NSView) {
-            if let scroll = view as? NSScrollView {
-                scroll.verticalScrollElasticity = .none
-                scroll.horizontalScrollElasticity = .none
-                scroll.hasVerticalScroller = false
-                scroll.hasHorizontalScroller = false
-                scroll.scrollerStyle = .overlay
-            }
-            view.subviews.forEach(walk)
+    static func apply(_ window: NSWindow?) {
+        guard let window, let screen = window.screen ?? NSScreen.main else { return }
+        let height = min(screen.frame.height * 0.95, screen.visibleFrame.height)
+        var frame = window.frame
+        let top = frame.maxY
+        frame.size.width = 780
+        frame.size.height = height
+        frame.origin.y = top - height
+        let visible = screen.visibleFrame
+        if frame.maxY > visible.maxY { frame.origin.y = visible.maxY - frame.height }
+        if frame.minY < visible.minY { frame.origin.y = visible.minY }
+        if abs(window.frame.height - frame.height) > 0.5 || abs(window.frame.width - frame.width) > 0.5 {
+            window.setFrame(frame, display: true)
         }
-        walk(content)
+        window.minSize = NSSize(width: 780, height: height)
+        window.maxSize = NSSize(width: 780, height: height)
     }
 }
 
