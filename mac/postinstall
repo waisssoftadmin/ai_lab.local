@@ -1,0 +1,31 @@
+#!/bin/bash
+# $2 is where this package landed:
+#   /                         when installing for the whole Mac, app is /Applications
+#   /Users/<name>/Applications when installing for the current user
+dest="${2:-/}"
+if [[ "$dest" == "/" ]]; then
+  app="/Applications/RunAI Local.app"
+elif [[ "$dest" == */Applications ]]; then
+  app="${dest%/}/RunAI Local.app"
+else
+  app="${dest%/}/Applications/RunAI Local.app"
+fi
+
+open_app() {
+  if [[ $(id -u) -eq 0 ]]; then
+    console_user=$(stat -f%Su /dev/console)
+    [[ -n "$console_user" && "$console_user" != "root" ]] || return 1
+    uid=$(id -u "$console_user")
+    launchctl asuser "$uid" open "$app"
+  else
+    open "$app"
+  fi
+}
+
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  if [[ -d "$app" ]]; then
+    open_app && exit 0
+  fi
+  sleep 1
+done
+exit 0

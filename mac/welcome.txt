@@ -1,0 +1,5 @@
+This installer places the run:ai.local app in Applications.
+
+After installation the app opens, checks this Mac, and installs the full Run:ai platform with its web interface.
+
+A network connection is required. If Docker, kind, kubectl, or Helm are missing, the app installs them.
