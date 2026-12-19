@@ -50,8 +50,8 @@ let checkTitles: [String: String] = [
     "helm": "Helm",
     "brew": "Homebrew",
     "docker-engine": "Docker engine",
-    "cpus": "Docker CPUs",
-    "memory": "Docker memory",
+    "cpus": "Mac CPUs",
+    "memory": "Mac memory",
     "disk": "Free disk space",
     "network": "Image registries",
     "ports": "Ports 80 and 443",
@@ -132,7 +132,7 @@ final class InstallerModel: ObservableObject {
             let items = Self.parseChecks(output)
             DispatchQueue.main.async {
                 self.checks = items
-                let blockingIds = Set(["disk", "network", "ports"])
+                let blockingIds = Set(["cpus", "memory", "disk", "network", "ports"])
                 let blocking = items.contains { !$0.ok && blockingIds.contains($0.id) }
                 if blocking {
                     self.screen = .blocked

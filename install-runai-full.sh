@@ -30,6 +30,7 @@ GPU_COUNT=4
 GPU_MEMORY_MIB=24564
 MIN_CPUS=8
 MIN_MEM_GIB=12
+MIN_MAC_MEM_GIB=16
 MIN_DISK_GIB=30
 INGRESS_MANIFEST="https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.12.3/deploy/static/provider/kind/deploy.yaml"
 HELM_REPO="https://helm.ngc.nvidia.com/nvidia/runai-oss"
@@ -705,10 +706,28 @@ print_credentials() {
   printf '\n  The site uses a local certificate. If the browser warns, continue to the site.\n\n'
 }
 
+mac_cpus() {
+  sysctl -n hw.ncpu
+}
+
+mac_mem_gib() {
+  echo $(( $(sysctl -n hw.memsize) / 1073741824 ))
+}
+
+require_mac_resources() {
+  local cpus mem_gib
+  cpus="$(mac_cpus)"
+  mem_gib="$(mac_mem_gib)"
+  (( cpus >= MIN_CPUS )) || fail "this Mac has ${cpus} CPUs; ${MIN_CPUS} or more are required"
+  (( mem_gib >= MIN_MAC_MEM_GIB )) || fail "this Mac has ${mem_gib} GiB memory; ${MIN_MAC_MEM_GIB} GiB or more are required so Docker can use ${MIN_MEM_GIB} GiB"
+}
+
 do_install() {
   LOG_FILE="${LOG_DIR}/full-install-$(date +%Y%m%d-%H%M%S).log"
   ln -sf "$LOG_FILE" "${LOG_DIR}/latest.log"
   banner "log: ${LOG_FILE}"
+
+  require_mac_resources
 
   step_begin "Installing required tools"
   ensure_prerequisites
@@ -1076,13 +1095,16 @@ do_check() {
     fi
   done
   if command -v brew >/dev/null 2>&1; then report brew 1 "$(command -v brew)"; else report brew 0 "will be installed"; fi
+  local mac_cpu_count mac_memory_gib
+  mac_cpu_count="$(mac_cpus)"
+  mac_memory_gib="$(mac_mem_gib)"
+  if (( mac_cpu_count < MIN_CPUS )); then report cpus 0 "${mac_cpu_count} CPUs, need ${MIN_CPUS}"; else report cpus 1 "${mac_cpu_count} CPUs"; fi
+  if (( mac_memory_gib < MIN_MAC_MEM_GIB )); then report memory 0 "${mac_memory_gib} GiB, need ${MIN_MAC_MEM_GIB} GiB"; else report memory 1 "${mac_memory_gib} GiB"; fi
   if docker info >/dev/null 2>&1; then
     local cpus mem
     cpus=$(docker info --format '{{.NCPU}}')
     mem=$(( $(docker info --format '{{.MemTotal}}') / 1024 / 1024 / 1024 ))
     report docker-engine 1 "Docker ${cpus} CPUs, ${mem} GiB"
-    if (( cpus < MIN_CPUS )); then report cpus 0 "${cpus} CPUs, need ${MIN_CPUS}"; else report cpus 1 "${cpus} CPUs"; fi
-    if (( mem < MIN_MEM_GIB )); then report memory 0 "${mem} GiB, need ${MIN_MEM_GIB}"; else report memory 1 "${mem} GiB"; fi
   fi
   local disk
   disk=$(df -g "$HOME" | awk 'NR==2{print $4}')
