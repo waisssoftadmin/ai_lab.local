@@ -788,6 +788,8 @@ YAML
     --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
   k -n runai create secret generic runai-ca-cert --from-file=runai-ca.pem="$CERT_DIR/ca.crt" \
     --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
+  k -n runai label secret runai-ca-cert run.ai/cluster-wide=true run.ai/name=runai-ca-cert --overwrite >>"$LOG_FILE" 2>&1 \
+    || fail "could not mark the CA certificate for project namespaces"
   k -n runai create secret docker-registry runai-reg-creds \
     --docker-server=runai-local --docker-username=local --docker-password=local \
     --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
