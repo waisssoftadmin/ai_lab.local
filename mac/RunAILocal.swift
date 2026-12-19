@@ -319,16 +319,18 @@ final class InstallerModel: ObservableObject {
 
 struct InstallerView: View {
     @StateObject private var model = InstallerModel()
+    @State private var componentsOpen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
             Divider()
             content
-            Spacer(minLength: 0)
         }
-        .padding(24)
-        .frame(width: 780, height: 900)
+        .padding(16)
+        .frame(width: 780, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(DisableWindowScroll())
         .onAppear {
             if CommandLine.arguments.contains("--auto-install") {
                 model.startChecks()
@@ -374,30 +376,15 @@ struct InstallerView: View {
     }
 
     private var architectureView: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("What will be installed")
                 .font(.headline)
             Text("Each box sits inside the box around it. Docker Desktop runs on this Mac, and every Run:ai service runs as a container inside Docker.")
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    architectureDiagram
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Components")
-                            .font(.system(size: 13, weight: .semibold))
-                        componentNote("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Installed on this Mac. It runs the containers. The Kubernetes node itself is one Docker container named runai-full-control-plane.")
-                        componentNote("terminal.fill", Color(red: 0.20, green: 0.36, blue: 0.62), "kind, kubectl, and Helm", "These commands stay on the Mac. kind creates the Docker container that holds the cluster. kubectl and Helm install the services into it.")
-                        componentNote("arrow.triangle.branch", Color(red: 0.05, green: 0.52, blue: 0.55), "Ingress", "A container inside the cluster. It receives browser traffic from ports 80 and 443 on this Mac.")
-                        componentNote("chart.xyaxis.line", Color(red: 0.78, green: 0.45, blue: 0.08), "Prometheus", "Containers inside the cluster that collect metrics. Grafana and Alertmanager stay off on this laptop.")
-                        componentNote("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "Containers inside the cluster. The fake GPU operator presents 4 NVIDIA-A10 GPUs without a physical GPU.")
-                        componentNote("square.grid.2x2.fill", Color(red: 0.18, green: 0.55, blue: 0.24), "Run:ai control plane", "Containers inside the cluster. They provide the interface, users, projects, and cluster registration.")
-                        componentNote("server.rack", Color(red: 0.28, green: 0.38, blue: 0.72), "Run:ai cluster services", "Containers inside the same cluster. They connect it to the control plane and run the workloads.")
-                        componentNote("lock.shield.fill", Color(red: 0.42, green: 0.32, blue: 0.62), "Local certificate", "Created on this Mac. The interface is served at https://runai.localhost.")
-                    }
-                }
-            }
+            architectureDiagram
+            componentsDrawer
             HStack {
                 Spacer()
                 Button("Continue") { model.startChecks() }
@@ -406,8 +393,54 @@ struct InstallerView: View {
         }
     }
 
+    private var componentsDrawer: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    componentsOpen.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: componentsOpen ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 12)
+                    Text("Components")
+                        .font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Text(componentsOpen ? "Hide" : "Show")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if componentsOpen {
+                Divider()
+                VStack(alignment: .leading, spacing: 3) {
+                    componentNote("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Runs the containers on this Mac. The cluster node is the container runai-full-control-plane.")
+                    componentNote("terminal.fill", Color(red: 0.20, green: 0.36, blue: 0.62), "kind, kubectl, and Helm", "Commands on the Mac. kind creates the cluster container. kubectl and Helm install the services.")
+                    componentNote("arrow.triangle.branch", Color(red: 0.05, green: 0.52, blue: 0.55), "Ingress", "A container in the cluster. It receives browser traffic from ports 80 and 443.")
+                    componentNote("chart.xyaxis.line", Color(red: 0.78, green: 0.45, blue: 0.08), "Prometheus", "Containers in the cluster that collect metrics. Grafana and Alertmanager stay off.")
+                    componentNote("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "Containers in the cluster. The fake GPU operator presents 4 NVIDIA-A10 GPUs.")
+                    componentNote("square.grid.2x2.fill", Color(red: 0.18, green: 0.55, blue: 0.24), "Run:ai control plane", "Containers in the cluster for the interface, users, projects, and registration.")
+                    componentNote("server.rack", Color(red: 0.28, green: 0.38, blue: 0.72), "Run:ai cluster services", "Containers in the same cluster. They connect it to the control plane and run workloads.")
+                    componentNote("lock.shield.fill", Color(red: 0.42, green: 0.32, blue: 0.62), "Local certificate", "Created on this Mac. The interface is served at https://runai.localhost.")
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.28)))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
     private var architectureDiagram: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             diagramBox("globe", Color(red: 0.12, green: 0.42, blue: 0.78), "Browser on this Mac", "Opens https://runai.localhost")
             diagramArrow(Color(red: 0.12, green: 0.42, blue: 0.78))
             nestBox("laptopcomputer", Color(red: 0.25, green: 0.32, blue: 0.42), "This Mac", "kind, kubectl, and Helm are commands on the Mac") {
@@ -431,26 +464,26 @@ struct InstallerView: View {
     }
 
     private func nestBox<Content: View>(_ icon: String, _ color: Color, _ title: String, _ detail: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 26, height: 26)
+                    .frame(width: 22, height: 22)
                     .background(color)
                     .clipShape(RoundedRectangle(cornerRadius: 6))
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 0) {
                     Text(title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                     Text(detail)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 }
             }
             content()
-                .padding(.leading, 8)
+                .padding(.leading, 6)
         }
-        .padding(10)
+        .padding(6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(color.opacity(0.08))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(color.opacity(0.45), lineWidth: 1.5))
@@ -473,7 +506,7 @@ struct InstallerView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(8)
+        .padding(6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(nsColor: .textBackgroundColor))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.4)))
@@ -503,7 +536,7 @@ struct InstallerView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(color.opacity(0.10))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.35)))
@@ -521,7 +554,7 @@ struct InstallerView: View {
                 Text(detail)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(1)
             }
         }
     }
@@ -537,45 +570,43 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(model.screen == .ready ? "You can install. Missing tools, including Docker, are installed first." : "Something is missing before installation.")
                 .font(.headline)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Resources")
-                            .font(.system(size: 13, weight: .semibold))
-                        ForEach(resourceCheckIds, id: \.self) { id in
-                            if let item = model.checks.first(where: { $0.id == id }) {
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(item.ok ? "✓" : "–")
-                                        .foregroundStyle(item.ok ? Color.green : Color.secondary)
-                                        .font(.system(size: 14, weight: .bold))
-                                        .frame(width: 16, alignment: .leading)
-                                    Text(checkTitles[item.id] ?? item.id)
-                                        .frame(width: 160, alignment: .leading)
-                                    Text(item.detail)
-                                        .foregroundStyle(.secondary)
-                                        .font(.system(size: 12, design: .monospaced))
-                                    Spacer()
-                                }
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Resources")
+                        .font(.system(size: 13, weight: .semibold))
+                    ForEach(resourceCheckIds, id: \.self) { id in
+                        if let item = model.checks.first(where: { $0.id == id }) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(item.ok ? "✓" : "–")
+                                    .foregroundStyle(item.ok ? Color.green : Color.secondary)
+                                    .font(.system(size: 14, weight: .bold))
+                                    .frame(width: 16, alignment: .leading)
+                                Text(checkTitles[item.id] ?? item.id)
+                                    .frame(width: 160, alignment: .leading)
+                                Text(item.detail)
+                                    .foregroundStyle(.secondary)
+                                    .font(.system(size: 12, design: .monospaced))
+                                Spacer()
                             }
                         }
                     }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Components to install")
-                            .font(.system(size: 13, weight: .semibold))
-                        ForEach(componentCheckIds, id: \.self) { id in
-                            if let item = model.checks.first(where: { $0.id == id }) {
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(checkTitles[item.id] ?? item.id)
-                                        .frame(width: 160, alignment: .leading)
-                                    Text(item.ok ? "Installed" : "Not installed")
-                                        .foregroundStyle(.primary)
-                                    if item.ok && !item.detail.isEmpty && item.detail != "Installed" && item.detail != "found" {
-                                        Text(item.detail)
-                                            .foregroundStyle(.secondary)
-                                            .font(.system(size: 12, design: .monospaced))
-                                    }
-                                    Spacer()
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Components to install")
+                        .font(.system(size: 13, weight: .semibold))
+                    ForEach(componentCheckIds, id: \.self) { id in
+                        if let item = model.checks.first(where: { $0.id == id }) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(checkTitles[item.id] ?? item.id)
+                                    .frame(width: 160, alignment: .leading)
+                                Text(item.ok ? "Installed" : "Not installed")
+                                    .foregroundStyle(.primary)
+                                if item.ok && !item.detail.isEmpty && item.detail != "Installed" && item.detail != "found" {
+                                    Text(item.detail)
+                                        .foregroundStyle(.secondary)
+                                        .font(.system(size: 12, design: .monospaced))
                                 }
+                                Spacer()
                             }
                         }
                     }
@@ -694,6 +725,33 @@ struct InstallerView: View {
                 .font(.system(size: 14, design: .monospaced))
                 .textSelection(.enabled)
         }
+    }
+}
+
+struct DisableWindowScroll: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { Self.lock(view.window) }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async { Self.lock(nsView.window) }
+    }
+
+    static func lock(_ window: NSWindow?) {
+        guard let window, let content = window.contentView else { return }
+        func walk(_ view: NSView) {
+            if let scroll = view as? NSScrollView {
+                scroll.verticalScrollElasticity = .none
+                scroll.horizontalScrollElasticity = .none
+                scroll.hasVerticalScroller = false
+                scroll.hasHorizontalScroller = false
+                scroll.scrollerStyle = .overlay
+            }
+            view.subviews.forEach(walk)
+        }
+        walk(content)
     }
 }
 
