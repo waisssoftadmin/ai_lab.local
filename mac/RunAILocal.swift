@@ -68,7 +68,6 @@ final class InstallerModel: ObservableObject {
     @Published var username = ""
     @Published var password = ""
     @Published var logTail = ""
-    @Published var busyTools = false
     @Published var estimateSeconds = 15 * 60
     @Published var remainingSeconds = 15 * 60
     private var installStarted: Date?
@@ -152,17 +151,6 @@ final class InstallerModel: ObservableObject {
                 return String(rest.split(separator: " ").first ?? "")
             }
             return CheckItem(id: value("id"), ok: value("ok") == "1", detail: value("detail"))
-        }
-    }
-
-    func installMissingTools() {
-        busyTools = true
-        DispatchQueue.global(qos: .userInitiated).async {
-            _ = self.runScript(["install-tools"])
-            DispatchQueue.main.async {
-                self.busyTools = false
-                self.startChecks()
-            }
         }
     }
 
@@ -310,10 +298,6 @@ final class InstallerModel: ObservableObject {
 
     func openGUI() {
         if let link = URL(string: url) { NSWorkspace.shared.open(link) }
-    }
-
-    var missingTools: Bool {
-        checks.contains { ["docker", "kind", "kubectl", "helm"].contains($0.id) && !$0.ok }
     }
 }
 
@@ -639,10 +623,6 @@ struct InstallerView: View {
             HStack {
                 Button("Back") { model.screen = .architecture }
                 Button("Check again") { model.startChecks() }
-                if model.missingTools {
-                    Button(model.busyTools ? "Installing tools…" : "Install missing tools") { model.installMissingTools() }
-                        .disabled(model.busyTools)
-                }
                 Spacer()
                 if !model.password.isEmpty && model.screen == .ready {
                     Button("Show login details") {
