@@ -67,7 +67,8 @@ final class InstallerModel: ObservableObject {
     @Published var url = ""
     @Published var username = ""
     @Published var password = ""
-    @Published var logTail = ""
+    @Published var logText = ""
+    @Published var logCopied = false
     @Published var estimateSeconds = 15 * 60
     @Published var remainingSeconds = 15 * 60
     private var installStarted: Date?
@@ -241,9 +242,23 @@ final class InstallerModel: ObservableObject {
             let elapsed = Int(Date().timeIntervalSince(installStarted))
             remainingSeconds = max(0, estimateSeconds - elapsed)
         }
-        if let log = try? String(contentsOfFile: NSHomeDirectory() + "/.runai-local/logs/latest.log", encoding: .utf8) {
-            logTail = log.split(separator: "\n").suffix(8).joined(separator: "\n")
+        refreshLog()
+    }
+
+    func refreshLog() {
+        let path = NSHomeDirectory() + "/.runai-local/logs/latest.log"
+        guard let log = try? String(contentsOfFile: path, encoding: .utf8) else { return }
+        if log != logText {
+            logText = log
+            logCopied = false
         }
+    }
+
+    func copyLog() {
+        refreshLog()
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(logText, forType: .string)
+        logCopied = true
     }
 
     private func finish(code: Int32, action: String) {
@@ -309,6 +324,10 @@ struct InstallerView: View {
         componentsOpen && model.screen == .architecture
     }
 
+    private var logScreen: Bool {
+        model.screen == .installing || model.screen == .removing || model.screen == .failed
+    }
+
     var body: some View {
         let cap = InstallerWindow.height
         VStack(alignment: .leading, spacing: 16) {
@@ -318,8 +337,8 @@ struct InstallerView: View {
         }
         .padding(16)
         .frame(width: 780, alignment: .topLeading)
-        .frame(height: drawerNeedsScroll ? cap : nil, alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: !drawerNeedsScroll)
+        .frame(height: drawerNeedsScroll || logScreen ? cap : nil, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: !(drawerNeedsScroll || logScreen))
         .background(InstallerWindowSizer(maxHeight: cap + 32))
         .onAppear {
             if CommandLine.arguments.contains("--auto-install") {
@@ -352,7 +371,10 @@ struct InstallerView: View {
         case .installing:
             progressView(title: "Installation in progress")
         case .removing:
-            statusLine("Removing Run:ai, Docker, kind, kubectl, and Helm…")
+            VStack(alignment: .leading, spacing: 12) {
+                statusLine("Removing Run:ai, Docker, kind, kubectl, and Helm…")
+                logPanel
+            }
         case .success:
             successView
         case .failed:
@@ -661,7 +683,54 @@ struct InstallerView: View {
                     .font(.system(size: 13))
                 }
             }
+            logPanel
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var logPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Log")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Button(model.logCopied ? "Copied" : "Copy log") { model.copyLog() }
+                    .disabled(model.logText.isEmpty)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Text(displayedLog)
+                        .font(.system(size: 11, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .id("log-end")
+                }
+                .onChange(of: model.logText) { _, _ in
+                    proxy.scrollTo("log-end", anchor: .bottom)
+                }
+                .onAppear {
+                    proxy.scrollTo("log-end", anchor: .bottom)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 150, maxHeight: .infinity)
+        .background(Color(nsColor: .textBackgroundColor))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.28)))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var displayedLog: String {
+        if model.logText.isEmpty { return "Waiting for log output…" }
+        let normalized = model.logText.replacingOccurrences(of: "\r", with: "\n")
+        return normalized.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            let text = String(line)
+            if text.count <= 220 { return text }
+            return String(text.prefix(220)) + " …"
+        }.joined(separator: "\n")
     }
 
     private var successView: some View {
@@ -699,11 +768,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Installation did not finish").font(.title2.weight(.semibold))
             Text(model.failure).foregroundStyle(.red)
-            if !model.logTail.isEmpty {
-                Text(model.logTail)
-                    .font(.system(size: 11, design: .monospaced))
-                    .textSelection(.enabled)
-            }
+            logPanel
             HStack {
                 Button("Check again") { model.startChecks() }
                 Button("Try again") { model.startInstall() }
@@ -729,10 +794,11 @@ struct InstallerView: View {
 
 enum InstallerWindow {
     static var height: CGFloat {
-        guard let screen = NSScreen.main else { return 760 }
-        let capped = screen.frame.height * 0.95
-        let visible = screen.visibleFrame.height
-        return max(480, min(capped, visible) - 32)
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return 760 }
+        let visible = screens.map(\.visibleFrame.height).min() ?? 760
+        let full = screens.map(\.frame.height).min() ?? visible
+        return max(480, min(full * 0.95, visible) - 32)
     }
 }
 
@@ -742,18 +808,23 @@ struct InstallerWindowSizer: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
         DispatchQueue.main.async { Self.apply(view.window, maxHeight: maxHeight) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Self.apply(view.window, maxHeight: maxHeight) }
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
         DispatchQueue.main.async { Self.apply(nsView.window, maxHeight: maxHeight) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Self.apply(nsView.window, maxHeight: maxHeight) }
     }
 
     static func apply(_ window: NSWindow?, maxHeight: CGFloat) {
-        guard let window, let screen = window.screen ?? NSScreen.main else { return }
-        let limit = min(maxHeight, screen.frame.height * 0.95, screen.visibleFrame.height)
+        guard let window else { return }
+        let screen = window.screen ?? NSScreen.screens.min(by: { $0.visibleFrame.height < $1.visibleFrame.height }) ?? NSScreen.main
+        guard let screen else { return }
+        let visibleHeight = screen.visibleFrame.height
+        let limit = min(maxHeight, screen.frame.height * 0.95, visibleHeight)
         var frame = window.frame
-        if frame.height > limit + 0.5 {
+        if abs(frame.height - limit) > 0.5 && frame.height > limit {
             let top = frame.maxY
             frame.size.height = limit
             frame.origin.y = top - limit
