@@ -610,8 +610,10 @@ struct InstallerView: View {
 
     private var checksView: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(model.screen == .ready ? "You can install. Missing tools, including Homebrew and Docker, are installed first." : "Something is missing before installation.")
-                .font(.arial(13, weight: .semibold))
+            if model.screen != .ready {
+                Text("Something is missing before installation.")
+                    .font(.arial(13, weight: .semibold))
+            }
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Resources")
