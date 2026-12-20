@@ -22,7 +22,7 @@ Delete everything removes Run:ai, agentgateway, Docker Desktop, kind, kubectl, a
 
 ## Demo guide
 
-Use cases and demonstration scripts are in [docs/demo-use-cases.md](docs/demo-use-cases.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
+Use cases and demonstration scripts are in [docs/demo-use-cases.he.md](docs/demo-use-cases.he.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
 
 ## Build
 

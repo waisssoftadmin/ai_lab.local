@@ -12,7 +12,7 @@ The interface is at `https://runai.localhost`. The `run:ai.local` app shows the 
 
 The browser may warn about the local certificate. In the demonstration, continue to the site.
 
-The Hebrew version of this guide is [demo-use-cases.md](demo-use-cases.md).
+The Hebrew version of this guide is [demo-use-cases.he.md](demo-use-cases.he.md).
 
 ## What this installation includes
 
