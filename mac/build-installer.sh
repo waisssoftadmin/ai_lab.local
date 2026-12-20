@@ -43,7 +43,7 @@ chmod 755 "$SCRIPTS/postinstall"
 cp -R "$APP" "$PAYLOAD/"
 pkgbuild --root "$PAYLOAD" \
   --identifier com.local.runai.installer \
-  --version 1.0.13 \
+  --version 1.0.14 \
   --install-location /Applications \
   --scripts "$SCRIPTS" \
   "$BUILD/RunAILocal-component.pkg"
