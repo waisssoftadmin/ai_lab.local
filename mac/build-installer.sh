@@ -31,7 +31,11 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 echo "signing app"
-codesign --force --deep --sign - "$APP"
+APP_IDENTITY="Developer ID Application: Aviv Waiss (QQA8B59T79)"
+INSTALLER_IDENTITY="Developer ID Installer: Aviv Waiss (QQA8B59T79)"
+codesign --force --options runtime --timestamp --sign "$APP_IDENTITY" "$APP/Contents/MacOS/AILabLocal"
+codesign --force --options runtime --timestamp --sign "$APP_IDENTITY" "$APP"
+codesign --verify --deep --strict "$APP"
 
 echo "building package"
 SCRIPTS="$BUILD/pkg-scripts"
@@ -42,7 +46,7 @@ chmod 755 "$SCRIPTS/postinstall"
 cp -R "$APP" "$PAYLOAD/"
 pkgbuild --root "$PAYLOAD" \
   --identifier com.local.runai.installer \
-  --version 1.0.24 \
+  --version 1.0.25 \
   --install-location /Applications \
   --scripts "$SCRIPTS" \
   "$BUILD/RunAILocal-component.pkg"
@@ -53,8 +57,7 @@ productbuild --distribution "$MAC/Distribution.xml" \
   "$BUILD/RunAILocal.pkg"
 
 PKG="$DIST/ai_lab.local.pkg"
-cp "$BUILD/RunAILocal.pkg" "$PKG"
-swift - "$BUILD/icon-1024.png" "$PKG" <<'SWIFT'
+swift - "$BUILD/icon-1024.png" "$BUILD/RunAILocal.pkg" <<'SWIFT'
 import AppKit
 let args = CommandLine.arguments
 guard let image = NSImage(contentsOfFile: args[1]) else {
@@ -66,5 +69,6 @@ if !NSWorkspace.shared.setIcon(image, forFile: args[2], options: []) {
     exit(1)
 }
 SWIFT
+productsign --sign "$INSTALLER_IDENTITY" --timestamp "$BUILD/RunAILocal.pkg" "$PKG"
 
 echo "built $PKG"

@@ -4,7 +4,7 @@
 
 `ai_lab.local` is local infrastructure for a learning lab and a product demo. It installs one Mac lab with the open-source NVIDIA Run:ai platform, agentgateway, kagent, Agent Substrate, and Prometheus, published by WAISSSOFT.
 
-The current app version is 1.0.24. The package installs the `ai_lab.local` app. The app shows the lab architecture, checks this Mac, installs Homebrew, Docker, and the other required tools when they are missing, and then installs the lab.
+The current app version is 1.0.25. The package installs the `ai_lab.local` app. The app shows the lab architecture, checks this Mac, installs Homebrew, Docker, and the other required tools when they are missing, and then installs the lab.
 
 ## What the lab installs
 
@@ -25,7 +25,7 @@ The login details screen has a Back button and open buttons for Run:ai, agentgat
 
 The zip keeps the package icon. After extracting it, open `ai_lab.local.pkg`.
 
-This package is not signed with an Apple Developer ID and is not notarized. macOS may ask to allow the installer. Apple approval for a normal double-click install needs a Developer ID certificate and notarization.
+The package is signed with Developer ID and notarized by Apple.
 
 ## Install
 
