@@ -1,8 +1,8 @@
-# מסמך הדגמה: run:ai.local
+# מסמך הדגמה: ai_lab.local
 
 מסמך זה מתאר מה אפשר להדגים עם ההתקנה המקומית של NVIDIA Run:ai על Mac, ואיך להעביר כל הדגמה. ההתקנה מריצה את פלטפורמת Run:ai המלאה בגרסה `3.0.30`, את agentgateway בקוד פתוח, את kagent ואת Agent Substrate, על אשכול Kubernetes מקומי בשם `runai-full`.
 
-הממשק נמצא בכתובת `https://runai.localhost`. פרטי הכניסה מוצגים באפליקציית `run:ai.local` בסוף ההתקנה:
+הממשק נמצא בכתובת `https://runai.localhost`. פרטי הכניסה מוצגים באפליקציית `ai_lab.local` בסוף ההתקנה:
 
 | שדה | ערך |
 | --- | --- |
@@ -129,7 +129,7 @@ kubectl get nodes -o custom-columns='NAME:.metadata.name,GPU:.status.capacity.nv
 
 תסריט:
 
-1. לפתוח את `run:ai.local`.
+1. לפתוח את `ai_lab.local`.
 2. במסך הארכיטקטורה להראות את הסדר: Mac, Docker, containers, אשכול, Run:ai.
 3. Continue. להראות Mac CPUs, Mac memory, disk, registries ו-ports.
 4. אם ההתקנה כבר קיימת, להראות Start installation ואת Delete everything. אם שום רכיב לא מותקן, Delete everything אפור.
@@ -352,7 +352,7 @@ print("workspace is running")
 
 תסריט:
 
-1. אחרי ההתקנה לפתוח את `run:ai.local` ולהראות את כתובת השער ואת שני המפתחות.
+1. אחרי ההתקנה לפתוח את `ai_lab.local` ולהראות את כתובת השער ואת שני המפתחות.
 2. ללחוץ Run gateway demo. האפליקציה בודקת שלוש תוצאות: בלי מפתח חוזר 401, צוות A מקבל 200, וצוות B מקבל 429 אחרי מכסת הטוקנים.
 3. כדי להראות את אותן קריאות בטרמינל:
 
@@ -430,4 +430,4 @@ curl -sk https://gateway.runai.localhost/v1/chat/completions \
 | התמונה נמשכת זמן רב | לחכות. במשיכה הראשונה זה תקין. לכן מושכים תמונות לפני ההדגמה. |
 | Jupyter לא נפתח | לבדוק שה-workspace במצב Running, ואז CONNECT. |
 | עבודה עם 1 GPU לא רצה בפרויקט חדש | הפרויקט נוצר בלי מכסה, או בלי גישה למשתמש. |
-| הממשק לא עולה | לפתוח את `run:ai.local` ולבדוק שההתקנה הסתיימה. |
+| הממשק לא עולה | לפתוח את `ai_lab.local` ולבדוק שההתקנה הסתיימה. |

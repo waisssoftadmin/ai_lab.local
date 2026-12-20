@@ -1,4 +1,4 @@
-This installer places the run:ai.local app in Applications.
+This installer places the ai_lab.local app in Applications.
 
 After installation the app opens, checks this Mac, and installs the full Run:ai platform, agentgateway, kagent, and Agent Substrate.
 

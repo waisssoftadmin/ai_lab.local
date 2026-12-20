@@ -1,8 +1,8 @@
-# Demo guide: run:ai.local
+# Demo guide: ai_lab.local
 
 This document describes what can be demonstrated with the local NVIDIA Run:ai installation on a Mac, and how to run each demonstration. The installation runs the full Run:ai platform, version `3.0.30`, open-source agentgateway, kagent, and Agent Substrate, on a local Kubernetes cluster named `runai-full`.
 
-The interface is at `https://runai.localhost`. The `run:ai.local` app shows the login details when installation finishes:
+The interface is at `https://runai.localhost`. The `ai_lab.local` app shows the login details when installation finishes:
 
 | Field | Value |
 | --- | --- |
@@ -129,7 +129,7 @@ Duration: 2 minutes if installation has already finished. Installation itself ta
 
 Script:
 
-1. Open `run:ai.local`.
+1. Open `ai_lab.local`.
 2. On the architecture screen, show the order: Mac, Docker, containers, cluster, Run:ai.
 3. Continue. Show Mac CPUs, Mac memory, disk, registries, and ports.
 4. If the installation already exists, show Start installation and Delete everything. If nothing is installed, Delete everything is gray.
@@ -352,7 +352,7 @@ Suggested wording:
 
 Script:
 
-1. After installation, open `run:ai.local` and show the gateway address and the two keys.
+1. After installation, open `ai_lab.local` and show the gateway address and the two keys.
 2. Click Run gateway demo. The app checks three results: no key returns 401, team A returns 200, and team B returns 429 after the token budget.
 3. To show the same calls in a terminal:
 
@@ -430,4 +430,4 @@ Do not run this in the middle of an interface demonstration. It closes `https://
 | The image pull takes a long time | Wait. On the first pull this is normal. That is why images are pulled before the demonstration. |
 | Jupyter does not open | Check that the workspace is Running, then CONNECT. |
 | A workload with 1 GPU does not run in a new project | The project was created without a quota, or without access for the user. |
-| The interface does not come up | Open `run:ai.local` and check that installation finished. |
+| The interface does not come up | Open `ai_lab.local` and check that installation finished. |

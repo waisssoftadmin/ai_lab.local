@@ -4,12 +4,16 @@
 #   /Users/<name>/Applications when installing for the current user
 dest="${2:-/}"
 if [[ "$dest" == "/" ]]; then
-  app="/Applications/RunAI Local.app"
+  apps="/Applications"
 elif [[ "$dest" == */Applications ]]; then
-  app="${dest%/}/RunAI Local.app"
+  apps="${dest%/}"
 else
-  app="${dest%/}/Applications/RunAI Local.app"
+  apps="${dest%/}/Applications"
 fi
+app="${apps}/ai_lab.local.app"
+
+# The previous product name installed this same app under the old bundle name.
+rm -rf "${apps}/RunAI Local.app"
 
 open_app() {
   if [[ $(id -u) -eq 0 ]]; then

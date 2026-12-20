@@ -1,16 +1,16 @@
-# run:ai.local
+# ai_lab.local
 
-Mac installer for the open-source NVIDIA Run:ai platform, agentgateway, kagent, and Agent Substrate, published by WAISSSOFT. The current app version is 1.0.22. The login details screen has a Back button and open buttons for Run:ai, agentgateway, kagent, and Prometheus. The check screen shows the installed version of each component. The check screen requires at least 8 CPUs and 16 GiB of memory before installation starts. The package installs the `run:ai.local` app. The app shows the local architecture, checks this Mac, installs Homebrew, Docker, and the other required tools when they are missing, and then installs the full platform, agentgateway, kagent, and Agent Substrate.
+Mac installer for the open-source NVIDIA Run:ai platform, agentgateway, kagent, and Agent Substrate, published by WAISSSOFT. The current app version is 1.0.23. The login details screen has a Back button and open buttons for Run:ai, agentgateway, kagent, and Prometheus. The check screen shows the installed version of each component. The check screen requires at least 8 CPUs and 16 GiB of memory before installation starts. The package installs the `ai_lab.local` app. The app shows the local architecture, checks this Mac, installs Homebrew, Docker, and the other required tools when they are missing, and then installs the full platform, agentgateway, kagent, and Agent Substrate.
 
 ## Download
 
-[Download run.ai.local.zip](https://github.com/waisssoftadmin/runai-local/releases/latest/download/run.ai.local.zip)
+[Download ai_lab.local.zip](https://github.com/waisssoftadmin/runai-local/releases/latest/download/ai_lab.local.zip)
 
-The zip keeps the package icon. After extracting it, open `run:ai.local.pkg`.
+The zip keeps the package icon. After extracting it, open `ai_lab.local.pkg`.
 
 ## Install
 
-1. Extract the zip and open `run:ai.local.pkg`.
+1. Extract the zip and open `ai_lab.local.pkg`.
 2. The app opens on the architecture screen.
 3. Choose Continue, then Start installation.
 4. When installation finishes, the app shows the Run:ai login, the agentgateway demo keys, and the addresses of the component screens.
@@ -35,4 +35,4 @@ The build needs the Xcode command line tools.
 ./mac/build-installer.sh
 ```
 
-The package is written to `dist/run:ai.local.pkg`.
+The package is written to `dist/ai_lab.local.pkg`.

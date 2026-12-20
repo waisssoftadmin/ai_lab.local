@@ -101,7 +101,7 @@ warn() { clear_line; printf '%s  %s!%s %s\n' "$(ts)" "$C_YELLOW" "$C_RESET" "$*"
 ok()   { clear_line; printf '%s  %s+%s %s\n' "$(ts)" "$C_GREEN" "$C_RESET" "$*"; log "OK   $*"; }
 
 banner() {
-  printf '\n%s%sRun:ai local%s  full platform %s\n' "$C_BOLD" "$C_BLUE" "$C_RESET" "$CHART_VERSION"
+  printf '\n%s%sai_lab.local%s  full platform %s\n' "$C_BOLD" "$C_BLUE" "$C_RESET" "$CHART_VERSION"
   printf '%s  %s%s\n\n' "$C_DIM" "$*" "$C_RESET"
 }
 
@@ -359,7 +359,7 @@ ensure_homebrew() {
   installer="${helper_dir}/install.sh"
   cat >"$askpass" <<'EOF'
 #!/bin/bash
-osascript -e 'text returned of (display dialog "run:ai.local needs the Mac password to install Homebrew." default answer "" with hidden answer buttons {"Cancel", "Install"} default button "Install" with title "run:ai.local")'
+osascript -e 'text returned of (display dialog "ai_lab.local needs the Mac password to install Homebrew." default answer "" with hidden answer buttons {"Cancel", "Install"} default button "Install" with title "ai_lab.local")'
 EOF
   chmod 700 "$askpass"
   curl -fsSL --retry 3 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$installer" >>"$LOG_FILE" 2>&1 \

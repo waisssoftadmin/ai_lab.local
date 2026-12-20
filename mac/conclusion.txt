@@ -1,3 +1,3 @@
-run:ai.local is installed.
+ai_lab.local is installed.
 
 If the app did not open by itself, open it from Applications. It checks this Mac, installs Docker and the other required tools if needed, runs the installation, and then shows the address, username, and password.

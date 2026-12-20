@@ -5,21 +5,21 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleExecutable</key>
-  <string>RunAILocal</string>
+  <string>AILabLocal</string>
   <key>CFBundleIdentifier</key>
   <string>com.local.runai.installer</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleName</key>
-  <string>run:ai.local</string>
+  <string>ai_lab.local</string>
   <key>CFBundleDisplayName</key>
-  <string>run:ai.local</string>
+  <string>ai_lab.local</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.22</string>
+  <string>1.0.23</string>
   <key>CFBundleVersion</key>
-  <string>1.0.22</string>
+  <string>1.0.23</string>
   <key>NSHumanReadableCopyright</key>
   <string>WAISSSOFT · Innovative Software Solutions</string>
   <key>LSMinimumSystemVersion</key>

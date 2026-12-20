@@ -438,7 +438,7 @@ struct InstallerView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("run:ai.local")
+            Text("ai_lab.local")
                 .font(.arial(26, weight: .semibold))
             Text("Installs Homebrew when it is missing, then Docker, kind, kubectl, Helm, the full Run:ai platform, agentgateway, kagent, and Agent Substrate on this Mac. When it finishes, the login details, the gateway demo keys, and the kagent address are shown here.")
                 .font(.arial(13))
@@ -977,13 +977,13 @@ struct RunAILocalApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        WindowGroup("run:ai.local") {
+        WindowGroup("ai_lab.local") {
             InstallerView()
         }
         .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About run:ai.local") {
+                Button("About ai_lab.local") {
                     AboutPanel.show()
                 }
             }
@@ -1017,7 +1017,7 @@ enum AboutPanel {
         }
         let hosting = NSHostingController(rootView: AboutView())
         let window = NSWindow(contentViewController: hosting)
-        window.title = "About run:ai.local"
+        window.title = "About ai_lab.local"
         window.styleMask = [.titled, .closable]
         window.appearance = NSAppearance(named: .aqua)
         window.backgroundColor = .white
@@ -1040,7 +1040,7 @@ struct AboutView: View {
                     .frame(width: 210)
                     .accessibilityLabel("WAISSSOFT")
             }
-            Text("run:ai.local")
+            Text("ai_lab.local")
                 .font(.arial(15, weight: .semibold))
                 .foregroundStyle(Color.black)
             Text("Version \(appVersion)")
