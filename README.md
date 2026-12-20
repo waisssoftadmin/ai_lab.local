@@ -4,7 +4,7 @@ Mac installer for the open-source NVIDIA Run:ai platform, agentgateway, kagent, 
 
 ## Download
 
-[Download ai_lab.local.zip](https://github.com/waisssoftadmin/runai-local/releases/latest/download/ai_lab.local.zip)
+[Download ai_lab.local.zip](https://github.com/waisssoftadmin/ai_lab.local/releases/latest/download/ai_lab.local.zip)
 
 The zip keeps the package icon. After extracting it, open `ai_lab.local.pkg`.
 
