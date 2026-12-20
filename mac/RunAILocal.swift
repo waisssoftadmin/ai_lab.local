@@ -79,6 +79,7 @@ final class InstallerModel: ObservableObject {
     @Published var gatewayKeyA = ""
     @Published var gatewayKeyB = ""
     @Published var kagentURL = ""
+    @Published var loginDetailsFromCheck = false
     @Published var demoRunning = false
     @Published var demoResult = ""
     @Published var detail = ""
@@ -136,6 +137,7 @@ final class InstallerModel: ObservableObject {
 
     func startChecks() {
         screen = .checking
+        loginDetailsFromCheck = false
         checks = []
         url = ""
         username = ""
@@ -308,6 +310,7 @@ final class InstallerModel: ObservableObject {
         if code == 0, let creds = readCredentials() {
             applyCredentials(creds)
             percent = 100
+            loginDetailsFromCheck = false
             screen = .success
             if let link = URL(string: url) { NSWorkspace.shared.open(link) }
         } else {
@@ -641,6 +644,7 @@ struct InstallerView: View {
                 Spacer()
                 if !model.password.isEmpty && model.screen == .ready {
                     Button("Show login details") {
+                        model.loginDetailsFromCheck = true
                         model.screen = .success
                     }
                 }
@@ -795,6 +799,14 @@ struct InstallerView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
+                Button("Back") {
+                    if model.loginDetailsFromCheck && !model.checks.isEmpty {
+                        model.loginDetailsFromCheck = false
+                        model.screen = .ready
+                    } else {
+                        model.startChecks()
+                    }
+                }
                 Button("Copy password") { model.copyPassword() }
                 Button("Open Run:ai") { model.openGUI() }
                     .keyboardShortcut(.defaultAction)
