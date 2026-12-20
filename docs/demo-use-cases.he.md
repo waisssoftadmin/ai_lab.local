@@ -1,6 +1,6 @@
 # מסמך הדגמה: run:ai.local
 
-מסמך זה מתאר מה אפשר להדגים עם ההתקנה המקומית של NVIDIA Run:ai על Mac, ואיך להעביר כל הדגמה. ההתקנה מריצה את פלטפורמת Run:ai המלאה בגרסה `3.0.30`, ואת agentgateway בקוד פתוח, על אשכול Kubernetes מקומי בשם `runai-full`.
+מסמך זה מתאר מה אפשר להדגים עם ההתקנה המקומית של NVIDIA Run:ai על Mac, ואיך להעביר כל הדגמה. ההתקנה מריצה את פלטפורמת Run:ai המלאה בגרסה `3.0.30`, את agentgateway בקוד פתוח, את kagent ואת Agent Substrate, על אשכול Kubernetes מקומי בשם `runai-full`.
 
 הממשק נמצא בכתובת `https://runai.localhost`. פרטי הכניסה מוצגים באפליקציית `run:ai.local` בסוף ההתקנה:
 
@@ -25,6 +25,8 @@
 | ניטור | Prometheus בסיסי, בלי Grafana |
 | כניסה | Keycloak מקומי, משתמש מנהל אחד |
 | agentgateway | שער בקוד פתוח באותו אשכול, עם מודל מדומה מקומי, שני מפתחות הדגמה ומכסת טוקנים |
+| kagent | לוח הסוכנים בכתובת `https://kagent.runai.localhost`, עם ה-harness ובריכת העובדים |
+| Agent Substrate | מריץ כל סוכן בארגז חול gVisor. ב-Mac הזה אין `/dev/kvm`, ולכן ההתקנה משתמשת ב-gVisor ולא ב-microVM |
 
 הכרטיסים המדומים מופיעים למתזמן כ-GPU אמיתיים. הם מאפשרים להדגים תור, מכסה, הקצאה ושיתוף כרטיס. הם לא מריצים חישוב CUDA על ה-Mac. אין ב-Mac הזה כרטיס NVIDIA פיזי.
 
@@ -117,7 +119,7 @@ kubectl get nodes -o custom-columns='NAME:.metadata.name,GPU:.status.capacity.nv
 | --- | --- |
 | 15 דקות | התקנה או כניסה, 4 GPUs, פרויקט, Jupyter, GPU אחד שמוקצה |
 | 30 דקות | כל ה-15 דקות, ואז מכסה, workload שממתין, ושחרור המשאב |
-| 60 דקות | כל ה-30 דקות, ואז שני פרויקטים, שיתוף GPU, עצירה והמשך, מבט על התור, והדגמת agentgateway |
+| 60 דקות | כל ה-30 דקות, ואז שני פרויקטים, שיתוף GPU, עצירה והמשך, מבט על התור, הדגמת agentgateway, ולוח kagent |
 
 ## use case 1: התקנה מקומית עד מסך הכניסה
 
@@ -375,14 +377,27 @@ curl -sk https://gateway.runai.localhost/v1/chat/completions \
 
 אם הדגמת השער כבר רצה באותה דקה, צוות B עלול לקבל 429 כבר בקריאה הראשונה. ממתינים דקה ומריצים שוב.
 
-## use case 15: מחיקה וחזרה למחשב נקי
+## use case 15: kagent ו-Agent Substrate
+
+מטרה: להראות ש-kagent ו-Agent Substrate מותקנים באותו אשכול מקומי, ולפתוח את לוח הסוכנים.
+
+הלוח נמצא בכתובת `https://kagent.runai.localhost`. הדפדפן עשוי להזהיר על התעודה המקומית. ממשיכים לאתר.
+
+תסריט:
+
+1. באפליקציה לוחצים Open kagent, או פותחים את `https://kagent.runai.localhost`.
+2. מראים שלוח kagent נטען.
+3. אומרים ש-kagent מגדיר את הסוכן, ו-Agent Substrate מריץ אותו בארגז חול gVisor.
+4. שיחה חיה צריכה ספק מודל שיודע לקרוא לכלים. המודל המדומה של השער אינו ספק כזה. אין להציג צ'אט ריק ככישלון של ההתקנה.
+
+## use case 16: מחיקה וחזרה למחשב נקי
 
 מטרה: להראות שאפשר להסיר את ההתקנה המקומית.
 
 תסריט:
 
 1. באפליקציה ללחוץ Delete everything.
-2. להראות שהפעולה מסירה את Run:ai, את agentgateway, את Docker, ואת kind, kubectl ו-Helm.
+2. להראות שהפעולה מסירה את Run:ai, את agentgateway, את kagent, את Agent Substrate, את Docker, ואת kind, kubectl ו-Helm.
 3. Homebrew נשאר על המחשב.
 4. אחרי המחיקה, Check again. אם שום רכיב לא מותקן, Delete everything חוזר להיות אפור.
 

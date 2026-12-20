@@ -1,6 +1,6 @@
 # Demo guide: run:ai.local
 
-This document describes what can be demonstrated with the local NVIDIA Run:ai installation on a Mac, and how to run each demonstration. The installation runs the full Run:ai platform, version `3.0.30`, and open-source agentgateway, on a local Kubernetes cluster named `runai-full`.
+This document describes what can be demonstrated with the local NVIDIA Run:ai installation on a Mac, and how to run each demonstration. The installation runs the full Run:ai platform, version `3.0.30`, open-source agentgateway, kagent, and Agent Substrate, on a local Kubernetes cluster named `runai-full`.
 
 The interface is at `https://runai.localhost`. The `run:ai.local` app shows the login details when installation finishes:
 
@@ -25,6 +25,8 @@ The Hebrew version of this guide is [demo-use-cases.he.md](demo-use-cases.he.md)
 | Monitoring | Basic Prometheus, without Grafana |
 | Login | Local Keycloak, with one admin user |
 | agentgateway | Open-source gateway in the same cluster, with a local mock model, two demo API keys, and a token budget |
+| kagent | Agent dashboard at `https://kagent.runai.localhost`, with the default harnesses and worker pool |
+| Agent Substrate | Runs each agent in a gVisor sandbox. This Mac has no `/dev/kvm`, so the installer uses gVisor rather than a microVM |
 
 The simulated devices appear to the scheduler as GPUs. They make it possible to demonstrate queues, quotas, allocation, and sharing one device. They do not run CUDA computation on the Mac. This Mac has no physical NVIDIA GPU.
 
@@ -117,7 +119,7 @@ For the Jupyter workspace, `2Gi` is better.
 | --- | --- |
 | 15 minutes | Installation or login, 4 GPUs, a project, Jupyter, one allocated GPU |
 | 30 minutes | Everything in the 15-minute run, then a quota, a waiting workload, and releasing the resource |
-| 60 minutes | Everything in the 30-minute run, then two projects, GPU sharing, stop and resume, a view of the queue, and the agentgateway demo |
+| 60 minutes | Everything in the 30-minute run, then two projects, GPU sharing, stop and resume, a view of the queue, the agentgateway demo, and the kagent dashboard |
 
 ## Use case 1: Local installation through the login screen
 
@@ -375,14 +377,27 @@ The expected status is 200, and the response contains `agentgateway demo respons
 
 If the gateway demo was already run in the same minute, team B may return 429 on the first call. Wait one minute and run it again.
 
-## Use case 15: Delete and return to a clean Mac
+## Use case 15: kagent and Agent Substrate
+
+Goal: show that kagent and Agent Substrate are installed in the same local cluster, and open the agent dashboard.
+
+The dashboard is `https://kagent.runai.localhost`. The browser may warn about the local certificate. Continue to the site.
+
+Script:
+
+1. In the app, click Open kagent, or open `https://kagent.runai.localhost`.
+2. Show that the kagent dashboard loads.
+3. Say that kagent defines the agent, and Agent Substrate runs it in a gVisor sandbox.
+4. A live conversation needs a model provider that can call tools. The local gateway mock is not that provider. Do not present an empty chat as a failed installation.
+
+## Use case 16: Delete and return to a clean Mac
 
 Goal: show that the local installation can be removed.
 
 Script:
 
 1. In the app, click Delete everything.
-2. Show that the action removes Run:ai, agentgateway, Docker, and kind, kubectl, and Helm.
+2. Show that the action removes Run:ai, agentgateway, kagent, Agent Substrate, Docker, and kind, kubectl, and Helm.
 3. Homebrew stays on the Mac.
 4. After the delete, Check again. If nothing is installed, Delete everything is gray again.
 

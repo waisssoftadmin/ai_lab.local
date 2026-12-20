@@ -43,6 +43,8 @@ let stepTitles: [Int: String] = [
     14: "Verifying login",
     15: "Installing agentgateway",
     16: "Verifying the agent gateway",
+    17: "Installing kagent and Agent Substrate",
+    18: "Verifying kagent",
 ]
 
 let checkTitles: [String: String] = [
@@ -60,20 +62,23 @@ let checkTitles: [String: String] = [
     "cluster": "Local cluster",
     "runai": "Run:ai",
     "agentgateway": "agentgateway",
+    "kagent": "kagent",
+    "substrate": "Agent Substrate",
 ]
 
 let resourceCheckIds = ["brew", "cpus", "memory", "disk", "network", "ports"]
-let componentCheckIds = ["docker", "kind", "kubectl", "helm", "cluster", "runai", "agentgateway"]
+let componentCheckIds = ["docker", "kind", "kubectl", "helm", "cluster", "runai", "agentgateway", "kagent", "substrate"]
 
 @MainActor
 final class InstallerModel: ObservableObject {
     @Published var screen: Screen = .architecture
     @Published var checks: [CheckItem] = []
     @Published var step = 0
-    @Published var total = 16
+    @Published var total = 18
     @Published var gatewayURL = ""
     @Published var gatewayKeyA = ""
     @Published var gatewayKeyB = ""
+    @Published var kagentURL = ""
     @Published var demoRunning = false
     @Published var demoResult = ""
     @Published var detail = ""
@@ -84,8 +89,8 @@ final class InstallerModel: ObservableObject {
     @Published var password = ""
     @Published var logText = ""
     @Published var logCopied = false
-    @Published var estimateSeconds = 18 * 60
-    @Published var remainingSeconds = 18 * 60
+    @Published var estimateSeconds = 28 * 60
+    @Published var remainingSeconds = 28 * 60
     private var installStarted: Date?
 
     nonisolated let script: String
@@ -198,11 +203,11 @@ final class InstallerModel: ObservableObject {
         percent = 0
         detail = "Starting the installation"
         failure = ""
-        estimateSeconds = 18 * 60
+        estimateSeconds = 28 * 60
         remainingSeconds = estimateSeconds
         installStarted = Date()
         try? FileManager.default.createDirectory(atPath: NSHomeDirectory() + "/.runai-local", withIntermediateDirectories: true)
-        try? "STATE=running\nSTEP=0\nTOTAL=16\nTITLE=\nDETAIL=starting\nPERCENT=0\n".write(toFile: progressFile, atomically: true, encoding: .utf8)
+        try? "STATE=running\nSTEP=0\nTOTAL=18\nTITLE=\nDETAIL=starting\nPERCENT=0\n".write(toFile: progressFile, atomically: true, encoding: .utf8)
         launch(["install"])
     }
 
@@ -316,7 +321,7 @@ final class InstallerModel: ObservableObject {
         }
     }
 
-    func readCredentials() -> (String, String, String, String, String, String)? {
+    func readCredentials() -> (String, String, String, String, String, String, String)? {
         let (code, output) = runScript(["credentials"])
         guard code == 0 else { return nil }
         var url = ""
@@ -325,6 +330,7 @@ final class InstallerModel: ObservableObject {
         var gatewayURL = ""
         var gatewayKeyA = ""
         var gatewayKeyB = ""
+        var kagentURL = ""
         for line in output.split(separator: "\n") {
             if line.hasPrefix("URL=") { url = String(line.dropFirst(4)) }
             if line.hasPrefix("USER=") { username = String(line.dropFirst(5)) }
@@ -332,18 +338,20 @@ final class InstallerModel: ObservableObject {
             if line.hasPrefix("GATEWAY_URL=") { gatewayURL = String(line.dropFirst(12)) }
             if line.hasPrefix("GATEWAY_KEY_A=") { gatewayKeyA = String(line.dropFirst(14)) }
             if line.hasPrefix("GATEWAY_KEY_B=") { gatewayKeyB = String(line.dropFirst(14)) }
+            if line.hasPrefix("KAGENT_URL=") { kagentURL = String(line.dropFirst(11)) }
         }
         guard !url.isEmpty, !username.isEmpty, !password.isEmpty else { return nil }
-        return (url, username, password, gatewayURL, gatewayKeyA, gatewayKeyB)
+        return (url, username, password, gatewayURL, gatewayKeyA, gatewayKeyB, kagentURL)
     }
 
-    func applyCredentials(_ creds: (String, String, String, String, String, String)) {
+    func applyCredentials(_ creds: (String, String, String, String, String, String, String)) {
         url = creds.0
         username = creds.1
         password = creds.2
         gatewayURL = creds.3
         gatewayKeyA = creds.4
         gatewayKeyB = creds.5
+        kagentURL = creds.6
     }
 
     func copyPassword() {
@@ -353,6 +361,10 @@ final class InstallerModel: ObservableObject {
 
     func openGUI() {
         if let link = URL(string: url) { NSWorkspace.shared.open(link) }
+    }
+
+    func openKagent() {
+        if let link = URL(string: kagentURL) { NSWorkspace.shared.open(link) }
     }
 
     func runGatewayDemo() {
@@ -404,7 +416,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("run:ai.local")
                 .font(.arial(26, weight: .semibold))
-            Text("Installs Homebrew when it is missing, then Docker, kind, kubectl, Helm, the full Run:ai platform, and agentgateway on this Mac. When it finishes, the login details and the gateway demo keys are shown here.")
+            Text("Installs Homebrew when it is missing, then Docker, kind, kubectl, Helm, the full Run:ai platform, agentgateway, kagent, and Agent Substrate on this Mac. When it finishes, the login details, the gateway demo keys, and the kagent address are shown here.")
                 .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -424,7 +436,7 @@ struct InstallerView: View {
             progressView(title: "Installation in progress")
         case .removing:
             VStack(alignment: .leading, spacing: 12) {
-                statusLine("Removing Run:ai, Docker, kind, kubectl, and Helm…")
+                statusLine("Removing Run:ai, agentgateway, kagent, Agent Substrate, Docker, kind, kubectl, and Helm…")
                 logPanel
             }
             .frame(maxWidth: .infinity, maxHeight: logOpen ? .infinity : nil, alignment: .topLeading)
@@ -434,7 +446,7 @@ struct InstallerView: View {
             failureView
         case .removed:
             VStack(alignment: .leading, spacing: 12) {
-                Text("Run:ai, Docker, kind, kubectl, and Helm were removed from this Mac.").font(.arial(15, weight: .semibold))
+                Text("Run:ai, agentgateway, kagent, Agent Substrate, Docker, kind, kubectl, and Helm were removed from this Mac.").font(.arial(15, weight: .semibold))
                 Button("Check again") { model.startChecks() }
             }
         }
@@ -444,7 +456,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What will be installed")
                 .font(.arial(13, weight: .semibold))
-            Text("Each box sits inside the box around it. Docker Desktop runs on this Mac, and every Run:ai and agentgateway service runs as a container inside Docker.")
+            Text("Each box sits inside the box around it. Docker Desktop runs on this Mac, and every Run:ai, agentgateway, kagent, and Agent Substrate service runs as a container inside Docker.")
                 .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -459,7 +471,7 @@ struct InstallerView: View {
 
     private var architectureDiagram: some View {
         VStack(alignment: .leading, spacing: 4) {
-            diagramBox("globe", Color(red: 0.12, green: 0.42, blue: 0.78), "Browser and demo requests on this Mac", "Run:ai at https://runai.localhost. Gateway at https://gateway.runai.localhost")
+            diagramBox("globe", Color(red: 0.12, green: 0.42, blue: 0.78), "Browser and demo requests on this Mac", "Run:ai at https://runai.localhost. Gateway at https://gateway.runai.localhost. kagent at https://kagent.runai.localhost")
             diagramArrow(Color(red: 0.12, green: 0.42, blue: 0.78))
             nestBox("laptopcomputer", Color(red: 0.25, green: 0.32, blue: 0.42), "This Mac", "kind, kubectl, and Helm are commands on the Mac") {
                 nestBox("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Runs on this Mac and hosts the containers") {
@@ -475,6 +487,10 @@ struct InstallerView: View {
                                 containerChip("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "4 × NVIDIA-A10")
                             }
                             containerChip("point.3.connected.trianglepath.dotted", Color(red: 0.10, green: 0.48, blue: 0.42), "agentgateway", "API keys, token budget, local model")
+                            HStack(alignment: .top, spacing: 8) {
+                                containerChip("person.2.fill", Color(red: 0.36, green: 0.28, blue: 0.68), "kagent", "Agent dashboard and harnesses")
+                                containerChip("lock.shield.fill", Color(red: 0.55, green: 0.28, blue: 0.22), "Agent Substrate", "gVisor sandbox for each agent")
+                            }
                         }
                     }
                 }
@@ -615,7 +631,7 @@ struct InstallerView: View {
                 }
             }
             if !model.username.isEmpty && model.screen == .ready {
-                Text("Run:ai and agentgateway are already installed. You can install again, or open the login details.")
+                Text("Run:ai, agentgateway, kagent, and Agent Substrate are already installed. You can install again, or open the login details.")
                     .font(.arial(12))
                     .foregroundStyle(.secondary)
             }
@@ -640,7 +656,7 @@ struct InstallerView: View {
     private func progressView(title: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.arial(13, weight: .semibold))
-            Text("Estimated time: about 18 minutes")
+            Text("Estimated time: about 28 minutes")
                 .font(.arial(13))
             Text(model.remainingSeconds > 0 ? "Time left: \(clock(model.remainingSeconds))" : "Still installing")
                 .font(.arial(13, weight: .medium))
@@ -738,7 +754,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Installation finished successfully")
                 .font(.arial(17, weight: .semibold))
-            Text("The Run:ai interface opened in the browser. Sign in with the username and password below. The agentgateway demo uses a local mock model, so it does not need a paid API key.")
+            Text("The Run:ai interface opened in the browser. Sign in with the username and password below. The agentgateway demo uses a local mock model, so it does not need a paid API key. kagent is the agent dashboard. A live agent conversation needs a model provider.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             labeled("Address", model.url)
@@ -762,6 +778,13 @@ struct InstallerView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if !model.kagentURL.isEmpty {
+                labeled("kagent", model.kagentURL)
+                Text("Agent Substrate runs each agent in a gVisor sandbox. This Mac has no /dev/kvm, so the installer uses gVisor rather than a microVM.")
+                    .font(.arial(12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text("The site uses a local certificate. If the browser shows a warning, continue to the site.")
                 .font(.arial(12))
                 .foregroundStyle(.secondary)
@@ -778,6 +801,9 @@ struct InstallerView: View {
                 if !model.gatewayURL.isEmpty {
                     Button(model.demoRunning ? "Running demo…" : "Run gateway demo") { model.runGatewayDemo() }
                         .disabled(model.demoRunning)
+                }
+                if !model.kagentURL.isEmpty {
+                    Button("Open kagent") { model.openKagent() }
                 }
                 Spacer()
                 Button("Delete everything") { model.startDelete() }
