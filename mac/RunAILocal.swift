@@ -373,7 +373,12 @@ final class InstallerModel: ObservableObject {
 
 struct InstallerView: View {
     @StateObject private var model = InstallerModel()
+    @State private var componentsOpen = false
     @State private var logOpen = true
+
+    private var drawerNeedsScroll: Bool {
+        componentsOpen && model.screen == .architecture
+    }
 
     private var logScreen: Bool {
         model.screen == .installing || model.screen == .removing || model.screen == .failed
@@ -384,13 +389,13 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 16) {
             header
             Divider()
-            content()
+            content(scrollingComponents: drawerNeedsScroll)
         }
         .padding(16)
         .font(.arial(13))
         .frame(width: 780, alignment: .topLeading)
-        .frame(height: logScreen && logOpen ? cap : nil, alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: !(logScreen && logOpen))
+        .frame(height: drawerNeedsScroll || (logScreen && logOpen) ? cap : nil, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: !(drawerNeedsScroll || (logScreen && logOpen)))
         .background(InstallerWindowSizer(maxHeight: cap + 32))
         .onAppear {
             if CommandLine.arguments.contains("--auto-install") {
@@ -412,10 +417,10 @@ struct InstallerView: View {
     }
 
     @ViewBuilder
-    private func content() -> some View {
+    private func content(scrollingComponents: Bool) -> some View {
         switch model.screen {
         case .architecture:
-            architectureView
+            architectureView(scrollingComponents: scrollingComponents)
         case .checking:
             statusLine("Checking what this installation needs…")
         case .ready, .blocked:
@@ -440,7 +445,7 @@ struct InstallerView: View {
         }
     }
 
-    private var architectureView: some View {
+    private func architectureView(scrollingComponents: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What will be installed")
                 .font(.arial(13, weight: .semibold))
@@ -449,12 +454,73 @@ struct InstallerView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             architectureDiagram
+            componentsDrawer(scrolling: scrollingComponents)
             HStack {
                 Spacer()
                 Button("Continue") { model.startChecks() }
                     .keyboardShortcut(.defaultAction)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: scrollingComponents ? .infinity : nil, alignment: .topLeading)
+    }
+
+    private func componentsDrawer(scrolling: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    componentsOpen.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: componentsOpen ? "chevron.down" : "chevron.right")
+                        .font(.arial(11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 12)
+                    Text("Components")
+                        .font(.arial(13, weight: .semibold))
+                    Spacer()
+                    Text(componentsOpen ? "Hide" : "Show")
+                        .font(.arial(12))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if componentsOpen {
+                Divider()
+                if scrolling {
+                    ScrollView {
+                        componentNotes
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    componentNotes
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: scrolling && componentsOpen ? .infinity : nil, alignment: .topLeading)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.28)))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var componentNotes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            componentNote("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Installed on this Mac. It runs the containers. The Kubernetes node itself is one Docker container named runai-full-control-plane.")
+            componentNote("terminal.fill", Color(red: 0.20, green: 0.36, blue: 0.62), "kind, kubectl, and Helm", "These commands stay on the Mac. kind creates the Docker container that holds the cluster. kubectl and Helm install the services into it.")
+            componentNote("arrow.triangle.branch", Color(red: 0.05, green: 0.52, blue: 0.55), "Ingress", "A container inside the cluster. It receives browser traffic from ports 80 and 443 on this Mac.")
+            componentNote("chart.xyaxis.line", Color(red: 0.78, green: 0.45, blue: 0.08), "Prometheus", "Containers inside the cluster that collect metrics. Grafana and Alertmanager stay off on this laptop.")
+            componentNote("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "Containers inside the cluster. The fake GPU operator presents 4 NVIDIA-A10 GPUs without a physical GPU.")
+            componentNote("square.grid.2x2.fill", Color(red: 0.18, green: 0.55, blue: 0.24), "Run:ai control plane", "Containers inside the cluster. They provide the interface, users, projects, and cluster registration.")
+            componentNote("server.rack", Color(red: 0.28, green: 0.38, blue: 0.72), "Run:ai cluster services", "Containers inside the same cluster. They connect it to the control plane and run the workloads.")
+            componentNote("lock.shield.fill", Color(red: 0.42, green: 0.32, blue: 0.62), "Local certificate", "Created on this Mac. The interface is served at https://runai.localhost. The same certificate covers gateway.runai.localhost.")
+            componentNote("point.3.connected.trianglepath.dotted", Color(red: 0.10, green: 0.48, blue: 0.42), "agentgateway", "Containers inside the cluster. The gateway checks an API key, applies a token budget, and sends the request to a local mock model. It is reached at https://gateway.runai.localhost.")
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var architectureDiagram: some View {
@@ -559,6 +625,23 @@ struct InstallerView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(color.opacity(0.10))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.35)))
+    }
+
+    private func componentNote(_ icon: String, _ color: Color, _ title: String, _ detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.arial(13, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 22, height: 22)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.arial(13, weight: .semibold))
+                Text(detail)
+                    .font(.arial(12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private func statusLine(_ text: String) -> some View {

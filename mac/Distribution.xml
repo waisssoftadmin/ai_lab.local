@@ -16,5 +16,5 @@
     <choice id="com.local.runai.installer" visible="false">
         <pkg-ref id="com.local.runai.installer"/>
     </choice>
-    <pkg-ref id="com.local.runai.installer" version="1.0.14" onConclusion="none">RunAILocal-component.pkg</pkg-ref>
+    <pkg-ref id="com.local.runai.installer" version="1.0.15" onConclusion="none">RunAILocal-component.pkg</pkg-ref>
 </installer-gui-script>
