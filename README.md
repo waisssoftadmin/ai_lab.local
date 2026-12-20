@@ -19,6 +19,10 @@ The local interface is `https://runai.localhost`. The certificate is created on 
 
 Delete everything removes Run:ai, Docker Desktop, kind, kubectl, and Helm.
 
+## Demo guide
+
+Use cases and demonstration scripts are in [docs/demo-use-cases.md](docs/demo-use-cases.md).
+
 ## Build
 
 The build needs the Xcode command line tools.
