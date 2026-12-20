@@ -21,7 +21,7 @@ Delete everything removes Run:ai, Docker Desktop, kind, kubectl, and Helm.
 
 ## Demo guide
 
-Use cases and demonstration scripts are in [docs/demo-use-cases.md](docs/demo-use-cases.md).
+Use cases and demonstration scripts are in [docs/demo-use-cases.md](docs/demo-use-cases.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
 
 ## Build
 
