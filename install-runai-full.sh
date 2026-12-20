@@ -1832,6 +1832,42 @@ do_status() {
   if [[ -f "$CREDS_FILE" ]]; then print_credentials; fi
 }
 
+tool_version() {
+  local tool="$1" version=""
+  case "$tool" in
+    docker) version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+      [[ -n "$version" ]] || version="$(docker --version 2>/dev/null | awk '{print $3}' | tr -d ',')" ;;
+    kind) version="$(kind version 2>/dev/null | awk '{print $2; exit}')" ;;
+    kubectl) version="$(kubectl version --client 2>/dev/null | awk '/Client Version:/{print $3; exit}')" ;;
+    helm) version="$(helm version --short 2>/dev/null | head -n 1)" ;;
+  esac
+  printf '%s' "${version:-found}"
+}
+
+helm_release_version() {
+  local release="$1" namespace="$2" fallback="$3" version=""
+  if command -v helm >/dev/null 2>&1 && [[ -f "$KUBECONFIG_FILE" ]]; then
+    version="$(helm list --kubeconfig "$KUBECONFIG_FILE" -n "$namespace" -o json 2>/dev/null | python3 -c '
+import json, sys
+name = sys.argv[1]
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    rows = []
+for row in rows:
+    if row.get("name") == name:
+        app = (row.get("app_version") or "").strip()
+        chart = (row.get("chart") or "").strip()
+        if app:
+            print(app)
+        elif "-" in chart:
+            print(chart.rsplit("-", 1)[-1])
+        break
+' "$release")"
+  fi
+  printf '%s' "${version:-$fallback}"
+}
+
 do_check() {
   local ready=1
   report() {
@@ -1844,7 +1880,7 @@ do_check() {
     if [[ "$t" == "docker" ]] && ! docker_app_present; then
       report docker 0 "missing"
     elif command -v "$t" >/dev/null 2>&1; then
-      report "$t" 1 "$("$t" version --short 2>/dev/null || "$t" --version 2>/dev/null | head -n 1 || echo found)"
+      report "$t" 1 "$(tool_version "$t")"
     else
       report "$t" 0 "missing"
     fi
@@ -1877,27 +1913,29 @@ do_check() {
     report ports 0 "port 80 or 443 is already in use"
   fi
   if command -v kind >/dev/null 2>&1 && kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
-    report cluster 1 "Installed"
+    local cluster_version=""
+    cluster_version="$(kubectl --kubeconfig "$KUBECONFIG_FILE" get nodes -o jsonpath='{.items[0].status.nodeInfo.kubeletVersion}' 2>/dev/null || true)"
+    report cluster 1 "${cluster_version:-Installed}"
   else
     report cluster 0 "Not installed"
   fi
   if [[ -f "$CREDS_FILE" ]] && command -v kind >/dev/null 2>&1 && kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
-    report runai 1 "Installed"
+    report runai 1 "$(helm_release_version runai-backend runai-backend "$CHART_VERSION")"
   else
     report runai 0 "Not installed"
   fi
   if command -v kubectl >/dev/null 2>&1 && kubectl --kubeconfig "$KUBECONFIG_FILE" -n agentgateway-system get deploy agentgateway >/dev/null 2>&1; then
-    report agentgateway 1 "Installed"
+    report agentgateway 1 "$(helm_release_version agentgateway agentgateway-system "$AGW_VERSION")"
   else
     report agentgateway 0 "Not installed"
   fi
   if command -v kubectl >/dev/null 2>&1 && kubectl --kubeconfig "$KUBECONFIG_FILE" -n kagent get deploy kagent-controller >/dev/null 2>&1; then
-    report kagent 1 "Installed"
+    report kagent 1 "$(helm_release_version kagent kagent "$KAGENT_VERSION")"
   else
     report kagent 0 "Not installed"
   fi
   if command -v kubectl >/dev/null 2>&1 && kubectl --kubeconfig "$KUBECONFIG_FILE" -n ate-system get daemonset atelet >/dev/null 2>&1; then
-    report substrate 1 "Installed"
+    report substrate 1 "$(helm_release_version substrate ate-system "v${KAGENT_VERSION}")"
   else
     report substrate 0 "Not installed"
   fi
