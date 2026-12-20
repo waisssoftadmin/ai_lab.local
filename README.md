@@ -2,7 +2,22 @@
 
 <img src="mac/ai-lab-icon.png" alt="ai_lab.local" width="96" />
 
-Mac installer for the open-source NVIDIA Run:ai platform, agentgateway, kagent, and Agent Substrate, published by WAISSSOFT. The current app version is 1.0.23. The login details screen has a Back button and open buttons for Run:ai, agentgateway, kagent, and Prometheus. The check screen shows the installed version of each component. The check screen requires at least 8 CPUs and 16 GiB of memory before installation starts. The package installs the `ai_lab.local` app. The app shows the local architecture, checks this Mac, installs Homebrew, Docker, and the other required tools when they are missing, and then installs the full platform, agentgateway, kagent, and Agent Substrate.
+`ai_lab.local` is local infrastructure for a learning lab and a product demo. It installs one Mac lab with the open-source NVIDIA Run:ai platform, agentgateway, kagent, Agent Substrate, and Prometheus, published by WAISSSOFT.
+
+The current app version is 1.0.24. The package installs the `ai_lab.local` app. The app shows the lab architecture, checks this Mac, installs Homebrew, Docker, and the other required tools when they are missing, and then installs the lab.
+
+## What the lab installs
+
+| Part | What it is for |
+| --- | --- |
+| Run:ai `3.0.30` | GPU quotas, workspaces, training jobs, and the queue |
+| Simulated GPUs | 4 `NVIDIA-A10` devices for scheduling practice. They do not run CUDA on the Mac |
+| agentgateway `v1.8.1` | Model API keys, a token budget, and a local mock model |
+| kagent `1.1.0` | Agent dashboard, harnesses, model config, and MCP tools |
+| Agent Substrate `1.1.0` | Runs each agent in a gVisor sandbox |
+| Prometheus | Lab metrics, without Grafana |
+
+The login details screen has a Back button and open buttons for Run:ai, agentgateway, kagent, and Prometheus. The check screen shows the installed version of each component. The check screen requires at least 8 CPUs and 16 GiB of memory before installation starts.
 
 ## Download
 
@@ -10,12 +25,14 @@ Mac installer for the open-source NVIDIA Run:ai platform, agentgateway, kagent, 
 
 The zip keeps the package icon. After extracting it, open `ai_lab.local.pkg`.
 
+This package is not signed with an Apple Developer ID and is not notarized. macOS may ask to allow the installer. Apple approval for a normal double-click install needs a Developer ID certificate and notarization.
+
 ## Install
 
 1. Extract the zip and open `ai_lab.local.pkg`.
 2. The app opens on the architecture screen.
 3. Choose Continue, then Start installation.
-4. When installation finishes, the app shows the Run:ai login, the agentgateway demo keys, and the addresses of the component screens.
+4. When installation finishes, the app shows the Run:ai login, the agentgateway demo keys, and the addresses of the lab screens.
 5. Click Open Run:ai, Open agentgateway, Open kagent, or Open Prometheus.
 6. Click Run gateway demo to check the API key, the local model response, and the token budget.
 
@@ -27,7 +44,7 @@ Delete everything removes Run:ai, agentgateway, kagent, Agent Substrate, Docker 
 
 ## Demo guide
 
-Day-to-day use cases and demonstration scripts for Run:ai, agentgateway, kagent, Agent Substrate, and Prometheus are in [docs/demo-use-cases.he.md](docs/demo-use-cases.he.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
+Day-to-day use cases for the learning lab and demo are in [docs/demo-use-cases.he.md](docs/demo-use-cases.he.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
 
 ## Build
 

@@ -101,7 +101,7 @@ warn() { clear_line; printf '%s  %s!%s %s\n' "$(ts)" "$C_YELLOW" "$C_RESET" "$*"
 ok()   { clear_line; printf '%s  %s+%s %s\n' "$(ts)" "$C_GREEN" "$C_RESET" "$*"; log "OK   $*"; }
 
 banner() {
-  printf '\n%s%sai_lab.local%s  full platform %s\n' "$C_BOLD" "$C_BLUE" "$C_RESET" "$CHART_VERSION"
+  printf '\n%s%sai_lab.local%s  learning lab and demo  %s\n' "$C_BOLD" "$C_BLUE" "$C_RESET" "$CHART_VERSION"
   printf '%s  %s%s\n\n' "$C_DIM" "$*" "$C_RESET"
 }
 

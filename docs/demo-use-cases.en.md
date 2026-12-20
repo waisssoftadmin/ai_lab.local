@@ -1,6 +1,6 @@
 # Demo guide: ai_lab.local
 
-This document describes how each product in the local Mac installation is used day to day, and how to demonstrate that use. The installation runs the full NVIDIA Run:ai platform, version `3.0.30`, agentgateway `v1.8.1`, and kagent and Agent Substrate `1.1.0`, on a local Kubernetes cluster named `runai-full` with Kubernetes `v1.37.0`.
+`ai_lab.local` is local infrastructure for a learning lab and a demo. This document describes how each product in that lab is used day to day, and how to demonstrate that use. The lab runs the full NVIDIA Run:ai platform, version `3.0.30`, agentgateway `v1.8.1`, kagent and Agent Substrate `1.1.0`, and Prometheus, on a local Kubernetes cluster named `runai-full` with Kubernetes `v1.37.0`.
 
 The Hebrew version of this guide is [demo-use-cases.he.md](demo-use-cases.he.md).
 

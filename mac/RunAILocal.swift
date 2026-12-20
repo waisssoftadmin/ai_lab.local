@@ -440,7 +440,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("ai_lab.local")
                 .font(.arial(26, weight: .semibold))
-            Text("Installs Homebrew when it is missing, then Docker, kind, kubectl, Helm, the full Run:ai platform, agentgateway, kagent, and Agent Substrate on this Mac. When it finishes, the login details, the gateway demo keys, and the kagent address are shown here.")
+            Text("Local infrastructure for a learning lab and a demo. Installs Homebrew when it is missing, then Docker, kind, kubectl, Helm, Run:ai, agentgateway, kagent, Agent Substrate, and Prometheus on this Mac. When it finishes, the lab addresses and login details are shown here.")
                 .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -480,7 +480,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What will be installed")
                 .font(.arial(13, weight: .semibold))
-            Text("Each box sits inside the box around it. Docker Desktop runs on this Mac, and every Run:ai, agentgateway, kagent, and Agent Substrate service runs as a container inside Docker.")
+            Text("This lab runs on one Mac. Each box sits inside the box around it. Docker Desktop runs on this Mac, and every Run:ai, agentgateway, kagent, Agent Substrate, and Prometheus service runs as a container inside Docker.")
                 .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1043,6 +1043,9 @@ struct AboutView: View {
             Text("ai_lab.local")
                 .font(.arial(15, weight: .semibold))
                 .foregroundStyle(Color.black)
+            Text("Learning lab and demo infrastructure")
+                .font(.arial(12))
+                .foregroundStyle(Color.black.opacity(0.62))
             Text("Version \(appVersion)")
                 .font(.arial(12))
                 .foregroundStyle(Color.black.opacity(0.62))

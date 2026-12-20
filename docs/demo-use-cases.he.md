@@ -1,6 +1,6 @@
 # מסמך הדגמה: ai_lab.local
 
-מסמך זה מתאר איך משתמשים ביום-יום בכל המוצרים שההתקנה המקומית מעלה על Mac אחד, ואיך להדגים כל שימוש. ההתקנה מריצה את פלטפורמת NVIDIA Run:ai המלאה בגרסה `3.0.30`, את agentgateway `v1.8.1`, ואת kagent ו-Agent Substrate בגרסה `1.1.0`, על אשכול Kubernetes מקומי בשם `runai-full` עם Kubernetes `v1.37.0`.
+`ai_lab.local` היא תשתית מקומית למעבדת למידה ולהדגמה. המסמך מתאר איך משתמשים ביום-יום בכל המוצרים שהמעבדה מעלה על Mac אחד, ואיך להדגים כל שימוש. המעבדה מריצה את פלטפורמת NVIDIA Run:ai המלאה בגרסה `3.0.30`, את agentgateway `v1.8.1`, את kagent ו-Agent Substrate בגרסה `1.1.0`, ואת Prometheus, על אשכול Kubernetes מקומי בשם `runai-full` עם Kubernetes `v1.37.0`.
 
 הגרסה האנגלית של המדריך: [demo-use-cases.en.md](demo-use-cases.en.md).
 
