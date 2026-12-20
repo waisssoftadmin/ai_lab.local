@@ -1,6 +1,6 @@
 # Demo guide: run:ai.local
 
-This document describes what can be demonstrated with the local NVIDIA Run:ai installation on a Mac, and how to run each demonstration. The installation runs the full Run:ai platform, version `3.0.30`, on a local Kubernetes cluster named `runai-full`.
+This document describes what can be demonstrated with the local NVIDIA Run:ai installation on a Mac, and how to run each demonstration. The installation runs the full Run:ai platform, version `3.0.30`, and open-source agentgateway, on a local Kubernetes cluster named `runai-full`.
 
 The interface is at `https://runai.localhost`. The `run:ai.local` app shows the login details when installation finishes:
 
@@ -24,6 +24,7 @@ The Hebrew version of this guide is [demo-use-cases.md](demo-use-cases.md).
 | Scheduling | `kai-resource-management` and `karta` |
 | Monitoring | Basic Prometheus, without Grafana |
 | Login | Local Keycloak, with one admin user |
+| agentgateway | Open-source gateway in the same cluster, with a local mock model, two demo API keys, and a token budget |
 
 The simulated devices appear to the scheduler as GPUs. They make it possible to demonstrate queues, quotas, allocation, and sharing one device. They do not run CUDA computation on the Mac. This Mac has no physical NVIDIA GPU.
 
@@ -41,7 +42,7 @@ Do not present the demonstration as proof of training performance, model runtime
 | --- | --- | --- |
 | Physical GPU | None | Do not run the training image `kubeflow/pytorch-dist-mnist` as proof of training. That process expects CUDA. |
 | Node count | One node | Distributed training across several nodes cannot be demonstrated. |
-| Inference | Knative was not installed | Creating an Inference workload and serving a model are not part of the demonstration. |
+| Inference | Knative was not installed | Creating an Inference workload and serving a model are not part of the Run:ai demonstration. The agentgateway demonstration uses a local mock model, not a Run:ai inference service. |
 | NIM | Not installed | There is no NIM demonstration. |
 | Grafana | Disabled | The Run:ai dashboard is available. Grafana is not. |
 | Mac resources | At least 8 CPUs and 16 GiB | A weaker Mac stops on the check screen before installation. |
@@ -116,7 +117,7 @@ For the Jupyter workspace, `2Gi` is better.
 | --- | --- |
 | 15 minutes | Installation or login, 4 GPUs, a project, Jupyter, one allocated GPU |
 | 30 minutes | Everything in the 15-minute run, then a quota, a waiting workload, and releasing the resource |
-| 60 minutes | Everything in the 30-minute run, then two projects, GPU sharing, stop and resume, and a view of the queue |
+| 60 minutes | Everything in the 30-minute run, then two projects, GPU sharing, stop and resume, a view of the queue, and the agentgateway demo |
 
 ## Use case 1: Local installation through the login screen
 
@@ -331,14 +332,57 @@ Short script, only if the policy screen appears in this installation:
 
 If the policy screen does not appear: skip this. Do not present that as a failure of the demonstration.
 
-## Use case 14: Delete and return to a clean Mac
+## Use case 14: agentgateway, an API key, and a token budget
+
+Goal: show that agentgateway sits in the same local cluster, requires an API key, returns a model response, and stops a team after its token budget.
+
+The gateway does not call a paid model. It sends the request to a local mock model named `httpbun`. The demonstration keys are local demo keys:
+
+| Item | Value |
+| --- | --- |
+| Gateway | `https://gateway.runai.localhost/v1/chat/completions` |
+| Team A key | `demo-team-a` |
+| Team B key | `demo-team-b` |
+
+Suggested wording:
+
+> Run:ai schedules the workloads. agentgateway is the entry point for model traffic. A request needs an API key. Each team can have a token budget. This local demo uses a mock model, because the GPUs on this Mac are simulated.
+
+Script:
+
+1. After installation, open `run:ai.local` and show the gateway address and the two keys.
+2. Click Run gateway demo. The app checks three results: no key returns 401, team A returns 200, and team B returns 429 after the token budget.
+3. To show the same calls in a terminal:
+
+```bash
+curl -sk https://gateway.runai.localhost/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"local-demo","messages":[{"role":"user","content":"demo"}]}'
+```
+
+The expected status is 401.
+
+```bash
+curl -sk https://gateway.runai.localhost/v1/chat/completions \
+  -H 'Authorization: Bearer demo-team-a' \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"local-demo","messages":[{"role":"user","content":"demo"}],"httpbun":{"content":"agentgateway demo response with enough tokens to count"}}'
+```
+
+The expected status is 200, and the response contains `agentgateway demo response`.
+
+4. Repeat the team A call with `demo-team-b` until the status becomes 429. Team B has a small token budget for one minute.
+
+If the gateway demo was already run in the same minute, team B may return 429 on the first call. Wait one minute and run it again.
+
+## Use case 15: Delete and return to a clean Mac
 
 Goal: show that the local installation can be removed.
 
 Script:
 
 1. In the app, click Delete everything.
-2. Show that the action removes Run:ai, Docker, and kind, kubectl, and Helm.
+2. Show that the action removes Run:ai, agentgateway, Docker, and kind, kubectl, and Helm.
 3. Homebrew stays on the Mac.
 4. After the delete, Check again. If nothing is installed, Delete everything is gray again.
 

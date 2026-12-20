@@ -3,14 +3,16 @@
 # install-runai-full.sh
 #
 # Installs the open-source NVIDIA Run:ai platform (control plane + cluster)
-# on this Mac, inside one local kind cluster, and prints the login details.
+# and agentgateway on this Mac, inside one local kind cluster, and prints
+# the login details and the gateway demo keys.
 #
 # Usage:
 #   ./install-runai-full.sh install       install or repair, safe to re-run
 #   ./install-runai-full.sh check         prerequisite lines for the Mac app
 #   ./install-runai-full.sh status        one status screen
 #   ./install-runai-full.sh credentials   URL, username and password
-#   ./install-runai-full.sh delete        remove Run:ai, Docker, kind, kubectl and helm
+#   ./install-runai-full.sh demo-gateway  run the agentgateway demonstration
+#   ./install-runai-full.sh delete        remove Run:ai, agentgateway, Docker, kind, kubectl and helm
 #
 # Every step prints its number, what it is doing, and a live status line.
 # Full output goes to the log file. Progress for the Mac app is written when
@@ -21,6 +23,12 @@ set -uo pipefail
 CLUSTER="runai-full"
 CONTEXT="kind-${CLUSTER}"
 DOMAIN="runai.localhost"
+GATEWAY_DOMAIN="gateway.runai.localhost"
+GATEWAY_URL="https://${GATEWAY_DOMAIN}/v1/chat/completions"
+TEAM_A_KEY="demo-team-a"
+TEAM_B_KEY="demo-team-b"
+AGW_VERSION="v1.8.1"
+GWAPI_VERSION="1.7.0"
 URL="https://${DOMAIN}"
 CHART_VERSION="3.0.30"
 ADMIN_EMAIL="admin@runai.localhost"
@@ -45,7 +53,7 @@ CREDS_FILE="${STATE_DIR}/credentials"
 mkdir -p "$STATE_DIR" "$LOG_DIR"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
-TOTAL_STEPS=14
+TOTAL_STEPS=16
 STEP=0
 STEP_NAME=""
 STEP_T0=0
@@ -695,15 +703,22 @@ save_credentials() {
     printf 'URL=%s\n' "$URL"
     printf 'USER=%s\n' "$ADMIN_EMAIL"
     printf 'PASSWORD=%s\n' "$ADMIN_PASSWORD"
+    printf 'GATEWAY_URL=%s\n' "$GATEWAY_URL"
+    printf 'GATEWAY_KEY_A=%s\n' "$TEAM_A_KEY"
+    printf 'GATEWAY_KEY_B=%s\n' "$TEAM_B_KEY"
   } >"$CREDS_FILE"
 }
 
 print_credentials() {
-  printf '\n  Run:ai is ready\n\n'
-  printf '  URL       %s\n' "$URL"
-  printf '  Username  %s\n' "$ADMIN_EMAIL"
-  printf '  Password  %s\n' "$ADMIN_PASSWORD"
-  printf '\n  The site uses a local certificate. If the browser warns, continue to the site.\n\n'
+  printf '\n  Run:ai and agentgateway are ready\n\n'
+  printf '  URL         %s\n' "$URL"
+  printf '  Username    %s\n' "$ADMIN_EMAIL"
+  printf '  Password    %s\n' "$ADMIN_PASSWORD"
+  printf '  Gateway     %s\n' "$GATEWAY_URL"
+  printf '  Team A key  %s\n' "$TEAM_A_KEY"
+  printf '  Team B key  %s\n' "$TEAM_B_KEY"
+  printf '\n  The site uses a local certificate. If the browser warns, continue to the site.\n'
+  printf '  A request to the gateway without a key returns 401. Team B has a small token budget.\n\n'
 }
 
 mac_cpus() {
@@ -720,6 +735,266 @@ require_mac_resources() {
   mem_gib="$(mac_mem_gib)"
   (( cpus >= MIN_CPUS )) || fail "this Mac has ${cpus} CPUs; ${MIN_CPUS} or more are required"
   (( mem_gib >= MIN_MAC_MEM_GIB )) || fail "this Mac has ${mem_gib} GiB memory; ${MIN_MAC_MEM_GIB} GiB or more are required so Docker can use ${MIN_MEM_GIB} GiB"
+}
+
+key_hash() {
+  printf '%s' "$1" | shasum -a 256 | awk '{print "sha256:" $1}'
+}
+
+install_agentgateway() {
+  info "installing Gateway API and agentgateway ${AGW_VERSION}"
+  kubectl --context "$CONTEXT" apply --server-side --force-conflicts \
+    -f "https://github.com/kubernetes-sigs/gateway-api/releases/download/v${GWAPI_VERSION}/standard-install.yaml" \
+    >>"$LOG_FILE" 2>&1 || fail "could not install the Gateway API"
+  helm upgrade -i agentgateway-crds oci://cr.agentgateway.dev/charts/agentgateway-crds \
+    --kube-context "$CONTEXT" --namespace agentgateway-system --create-namespace \
+    --version "$AGW_VERSION" >>"$LOG_FILE" 2>&1 || fail "could not install the agentgateway CRDs"
+  helm upgrade -i agentgateway oci://cr.agentgateway.dev/charts/agentgateway \
+    --kube-context "$CONTEXT" --namespace agentgateway-system \
+    --version "$AGW_VERSION" --wait --timeout 5m >>"$LOG_FILE" 2>&1 \
+    || fail "could not install the agentgateway control plane"
+
+  k create namespace agentgateway-demo --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
+  k apply -f - >>"$LOG_FILE" 2>&1 <<'YAML' || fail "could not deploy the local mock model"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: httpbun
+  namespace: agentgateway-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: httpbun
+  template:
+    metadata:
+      labels:
+        app: httpbun
+    spec:
+      containers:
+        - name: httpbun
+          image: sharat87/httpbun
+          env:
+            - name: HTTPBUN_BIND
+              value: "0.0.0.0:3090"
+          ports:
+            - containerPort: 3090
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbun
+  namespace: agentgateway-demo
+spec:
+  selector:
+    app: httpbun
+  ports:
+    - port: 3090
+      targetPort: 3090
+YAML
+  k -n agentgateway-demo rollout status deploy/httpbun --timeout=180s >>"$LOG_FILE" 2>&1 \
+    || fail "the local mock model did not start"
+
+  local hash_a hash_b
+  hash_a="$(key_hash "$TEAM_A_KEY")"
+  hash_b="$(key_hash "$TEAM_B_KEY")"
+  k -n agentgateway-system create secret tls agentgateway-tls \
+    --cert="$CERT_DIR/tls.crt" --key="$CERT_DIR/tls.key" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+    || fail "could not store the gateway certificate"
+
+  k apply -f - >>"$LOG_FILE" 2>&1 <<YAML || fail "could not configure the agent gateway"
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayParameters
+metadata:
+  name: local-gateway
+  namespace: agentgateway-system
+spec:
+  service:
+    spec:
+      type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: agentgateway-proxy
+  namespace: agentgateway-system
+spec:
+  gatewayClassName: agentgateway
+  infrastructure:
+    parametersRef:
+      name: local-gateway
+      group: agentgateway.dev
+      kind: AgentgatewayParameters
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: local-model
+  namespace: agentgateway-system
+spec:
+  ai:
+    provider:
+      openai:
+        model: local-demo
+      host: httpbun.agentgateway-demo.svc.cluster.local
+      port: 3090
+      path: /llm/chat/completions
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: local-model
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - name: agentgateway-proxy
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+      backendRefs:
+        - name: local-model
+          group: agentgateway.dev
+          kind: AgentgatewayBackend
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-keys
+  namespace: agentgateway-system
+  labels:
+    app: runai-local-gateway
+data:
+  team-a: |
+    {"keyHash":"${hash_a}","metadata":{"team":"team-a"}}
+  team-b: |
+    {"keyHash":"${hash_b}","metadata":{"team":"team-b"}}
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: demo-keys
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: agentgateway-proxy
+  traffic:
+    apiKeyAuthentication:
+      mode: Strict
+      configMapSelector:
+        matchLabels:
+          app: runai-local-gateway
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayPolicy
+metadata:
+  name: demo-token-budget
+  namespace: agentgateway-system
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: local-model
+  traffic:
+    rateLimit:
+      conditional:
+        - condition: apiKey.team == "team-a"
+          policy:
+            local:
+              - tokens: 100000
+                unit: Minutes
+        - condition: apiKey.team == "team-b"
+          policy:
+            local:
+              - tokens: 40
+                unit: Minutes
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agentgateway
+  namespace: agentgateway-system
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - ${GATEWAY_DOMAIN}
+      secretName: agentgateway-tls
+  rules:
+    - host: ${GATEWAY_DOMAIN}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: agentgateway-proxy
+                port:
+                  number: 80
+YAML
+
+  k -n agentgateway-system rollout status deploy/agentgateway --timeout=180s >>"$LOG_FILE" 2>&1 || true
+  wait_for 180 "waiting for the agent gateway proxy" agentgateway-system check_gateway_proxy \
+    || fail "the agent gateway proxy did not start"
+  ok "agentgateway is installed at https://${GATEWAY_DOMAIN}"
+}
+
+check_gateway_proxy() {
+  k -n agentgateway-system get deploy agentgateway-proxy >/dev/null 2>&1 || return 1
+  [[ "$(k -n agentgateway-system get deploy agentgateway-proxy -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo 0)" == "1" ]]
+}
+
+gateway_status() {
+  local key="$1"
+  local body="$2"
+  local code
+  if [[ -n "$key" ]]; then
+    code="$(curl -sk -o /tmp/runai-gateway-body -w '%{http_code}' --max-time 20 \
+      -H "Authorization: Bearer ${key}" -H 'Content-Type: application/json' \
+      -d "$body" "$GATEWAY_URL" || true)"
+  else
+    code="$(curl -sk -o /tmp/runai-gateway-body -w '%{http_code}' --max-time 20 \
+      -H 'Content-Type: application/json' -d "$body" "$GATEWAY_URL" || true)"
+  fi
+  printf '%s' "${code:-000}"
+}
+
+verify_agentgateway() {
+  local body code i ready=0
+  body='{"model":"local-demo","messages":[{"role":"user","content":"demo"}],"httpbun":{"content":"agentgateway demo response with enough tokens to count"}}'
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    code="$(gateway_status "" "$body")"
+    if [[ "$code" == "401" ]]; then ready=1; break; fi
+    sleep 2
+  done
+  [[ "$ready" == "1" ]] || fail "the gateway did not reject a request without an API key"
+  code="$(gateway_status "$TEAM_A_KEY" "$body")"
+  [[ "$code" == "200" ]] || fail "team A could not call the local model through the gateway"
+  grep -q 'agentgateway demo response' /tmp/runai-gateway-body || fail "the gateway did not return the local model response"
+  for i in 1 2 3 4 5 6 7 8; do
+    code="$(gateway_status "$TEAM_B_KEY" "$body")"
+    if [[ "$code" == "429" ]]; then
+      ok "gateway demo passed: missing key 401, team A 200, team B budget 429"
+      return 0
+    fi
+    [[ "$code" == "200" ]] || fail "team B gateway call returned ${code}"
+  done
+  fail "team B did not reach the token budget"
 }
 
 do_install() {
@@ -1056,7 +1331,15 @@ if "access_token" not in json.loads(body):
 print("login ok")
 PY
   save_credentials
-  progress_write success "Run:ai is ready"
+  step_end
+
+  step_begin "Installing agentgateway"
+  install_agentgateway
+  step_end
+
+  step_begin "Verifying the agent gateway"
+  verify_agentgateway
+  progress_write success "Run:ai and agentgateway are ready"
   step_end
 
   print_credentials
@@ -1131,6 +1414,11 @@ do_check() {
   else
     report runai 0 "Not installed"
   fi
+  if command -v kubectl >/dev/null 2>&1 && kubectl --kubeconfig "$KUBECONFIG_FILE" -n agentgateway-system get deploy agentgateway >/dev/null 2>&1; then
+    report agentgateway 1 "Installed"
+  else
+    report agentgateway 0 "Not installed"
+  fi
   printf 'READY=%s\n' "$ready"
 }
 
@@ -1167,7 +1455,7 @@ do_delete() {
   banner "removing the local Run:ai platform"
   cat <<EOF
   This will delete:
-    - the kind cluster "${CLUSTER}" and the Run:ai control plane and cluster services
+    - the kind cluster "${CLUSTER}", the Run:ai control plane and cluster services, and agentgateway
     - local certificates, kubeconfig and saved login details
     - Docker Desktop and its local data
     - kind, kubectl and helm
@@ -1208,7 +1496,7 @@ EOF
   remove_docker_and_tools
   step_end
 
-  progress_write success "Run:ai, Docker, kind, kubectl and helm were removed"
+  progress_write success "Run:ai, agentgateway, Docker, kind, kubectl and helm were removed"
   printf '\n  Everything was removed. Logs are kept in %s\n\n' "$LOG_DIR"
 }
 
@@ -1221,6 +1509,19 @@ case "${1:-install}" in
   check) do_check ;;
   install-tools) do_install_tools ;;
   credentials) do_credentials ;;
+  demo-gateway)
+    kind get clusters 2>/dev/null | grep -qx "$CLUSTER" || { echo "Cluster ${CLUSTER} is not installed."; exit 1; }
+    verify_agentgateway
+    ;;
+  gateway)
+    LOG_FILE="${LOG_DIR}/gateway-$(date +%Y%m%d-%H%M%S).log"
+    ln -sf "$LOG_FILE" "${LOG_DIR}/latest.log"
+    kind get clusters 2>/dev/null | grep -qx "$CLUSTER" || { echo "Cluster ${CLUSTER} is not installed."; exit 1; }
+    install_agentgateway
+    verify_agentgateway
+    save_credentials
+    print_credentials
+    ;;
   status) do_status ;;
   delete|uninstall|remove) do_delete ;;
   -h|--help|help) usage ;;

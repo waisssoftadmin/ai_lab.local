@@ -1,6 +1,6 @@
 # מסמך הדגמה: run:ai.local
 
-מסמך זה מתאר מה אפשר להדגים עם ההתקנה המקומית של NVIDIA Run:ai על Mac, ואיך להעביר כל הדגמה. ההתקנה מריצה את פלטפורמת Run:ai המלאה בגרסה `3.0.30`, על אשכול Kubernetes מקומי בשם `runai-full`.
+מסמך זה מתאר מה אפשר להדגים עם ההתקנה המקומית של NVIDIA Run:ai על Mac, ואיך להעביר כל הדגמה. ההתקנה מריצה את פלטפורמת Run:ai המלאה בגרסה `3.0.30`, ואת agentgateway בקוד פתוח, על אשכול Kubernetes מקומי בשם `runai-full`.
 
 הממשק נמצא בכתובת `https://runai.localhost`. פרטי הכניסה מוצגים באפליקציית `run:ai.local` בסוף ההתקנה:
 
@@ -24,6 +24,7 @@
 | תזמון | `kai-resource-management` ו-`karta` |
 | ניטור | Prometheus בסיסי, בלי Grafana |
 | כניסה | Keycloak מקומי, משתמש מנהל אחד |
+| agentgateway | שער בקוד פתוח באותו אשכול, עם מודל מדומה מקומי, שני מפתחות הדגמה ומכסת טוקנים |
 
 הכרטיסים המדומים מופיעים למתזמן כ-GPU אמיתיים. הם מאפשרים להדגים תור, מכסה, הקצאה ושיתוף כרטיס. הם לא מריצים חישוב CUDA על ה-Mac. אין ב-Mac הזה כרטיס NVIDIA פיזי.
 
@@ -41,7 +42,7 @@
 | --- | --- | --- |
 | GPU פיזי | אין | אין להריץ את תמונת האימון `kubeflow/pytorch-dist-mnist` כהוכחת אימון. התהליך מצפה ל-CUDA. |
 | מספר צמתים | צומת אחד | אימון מבוזר על כמה צמתים לא ניתן להדגמה. |
-| Inference | Knative לא הותקן | יצירת Inference והגשה של מודל אינן חלק מההדגמה. |
+| Inference | Knative לא הותקן | יצירת Inference והגשה של מודל אינן חלק מהדגמת Run:ai. הדגמת agentgateway משתמשת במודל מדומה מקומי, לא בשירות inference של Run:ai. |
 | NIM | לא הותקן | אין הדגמת NIM. |
 | Grafana | כבוי | הדשבורד של Run:ai זמין. Grafana לא. |
 | משאבי Mac | לפחות 8 CPUs ו-16 GiB | Mac חלש יותר נעצר במסך הבדיקה לפני ההתקנה. |
@@ -116,7 +117,7 @@ kubectl get nodes -o custom-columns='NAME:.metadata.name,GPU:.status.capacity.nv
 | --- | --- |
 | 15 דקות | התקנה או כניסה, 4 GPUs, פרויקט, Jupyter, GPU אחד שמוקצה |
 | 30 דקות | כל ה-15 דקות, ואז מכסה, workload שממתין, ושחרור המשאב |
-| 60 דקות | כל ה-30 דקות, ואז שני פרויקטים, שיתוף GPU, עצירה והמשך, ומבט על התור |
+| 60 דקות | כל ה-30 דקות, ואז שני פרויקטים, שיתוף GPU, עצירה והמשך, מבט על התור, והדגמת agentgateway |
 
 ## use case 1: התקנה מקומית עד מסך הכניסה
 
@@ -331,14 +332,57 @@ print("workspace is running")
 
 אם מסך המדיניות לא מופיע: לדלג. לא להציג את זה כתקלה של ההדגמה.
 
-## use case 14: מחיקה וחזרה למחשב נקי
+## use case 14: agentgateway, מפתח API ומכסת טוקנים
+
+מטרה: להראות ש-agentgateway רץ באותו אשכול מקומי, דורש מפתח API, מחזיר תשובת מודל, ועוצר צוות אחרי מכסת הטוקנים.
+
+השער לא פונה למודל בתשלום. הוא שולח את הבקשה למודל מדומה מקומי בשם `httpbun`. מפתחות ההדגמה הם מפתחות מקומיים:
+
+| פריט | ערך |
+| --- | --- |
+| Gateway | `https://gateway.runai.localhost/v1/chat/completions` |
+| Team A key | `demo-team-a` |
+| Team B key | `demo-team-b` |
+
+משפט מומלץ:
+
+> Run:ai מתזמן את העבודות. agentgateway הוא נקודת הכניסה לתעבורת המודל. בקשה צריכה מפתח API. לכל צוות יכולה להיות מכסת טוקנים. ההדגמה המקומית משתמשת במודל מדומה, כי כרטיסי ה-GPU ב-Mac הזה מדומים.
+
+תסריט:
+
+1. אחרי ההתקנה לפתוח את `run:ai.local` ולהראות את כתובת השער ואת שני המפתחות.
+2. ללחוץ Run gateway demo. האפליקציה בודקת שלוש תוצאות: בלי מפתח חוזר 401, צוות A מקבל 200, וצוות B מקבל 429 אחרי מכסת הטוקנים.
+3. כדי להראות את אותן קריאות בטרמינל:
+
+```bash
+curl -sk https://gateway.runai.localhost/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"local-demo","messages":[{"role":"user","content":"demo"}]}'
+```
+
+הסטטוס הצפוי הוא 401.
+
+```bash
+curl -sk https://gateway.runai.localhost/v1/chat/completions \
+  -H 'Authorization: Bearer demo-team-a' \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"local-demo","messages":[{"role":"user","content":"demo"}],"httpbun":{"content":"agentgateway demo response with enough tokens to count"}}'
+```
+
+הסטטוס הצפוי הוא 200, והתשובה כוללת `agentgateway demo response`.
+
+4. לחזור על הקריאה של צוות A עם `demo-team-b` עד שהסטטוס הופך ל-429. לצוות B יש מכסת טוקנים קטנה לדקה אחת.
+
+אם הדגמת השער כבר רצה באותה דקה, צוות B עלול לקבל 429 כבר בקריאה הראשונה. ממתינים דקה ומריצים שוב.
+
+## use case 15: מחיקה וחזרה למחשב נקי
 
 מטרה: להראות שאפשר להסיר את ההתקנה המקומית.
 
 תסריט:
 
 1. באפליקציה ללחוץ Delete everything.
-2. להראות שהפעולה מסירה את Run:ai, את Docker, ואת kind, kubectl ו-Helm.
+2. להראות שהפעולה מסירה את Run:ai, את agentgateway, את Docker, ואת kind, kubectl ו-Helm.
 3. Homebrew נשאר על המחשב.
 4. אחרי המחיקה, Check again. אם שום רכיב לא מותקן, Delete everything חוזר להיות אפור.
 
