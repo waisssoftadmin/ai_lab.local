@@ -182,7 +182,7 @@ kubectl get workerpools.ate.dev,sandboxconfigs.ate.dev -A
 1. לפתוח את `ai_lab.local`.
 2. במסך הארכיטקטורה להראות את הסדר: Mac, Docker, containers, אשכול, ואז Run:ai עם agentgateway, kagent ו-Agent Substrate.
 3. Continue. להראות Mac CPUs, Mac memory, disk, registries ו-ports.
-4. אם ההתקנה כבר קיימת, להראות את מסך הבדיקה עם גרסאות הרכיבים. אם שום רכיב לא מותקן, Delete everything אפור.
+4. אם ההתקנה כבר קיימת, להראות את מסך הבדיקה עם גרסאות הרכיבים. Start installation נשאר לא זמין כל עוד כל רכיב מותקן. אם שום רכיב לא מותקן, Delete everything אפור.
 5. בסוף לפתוח את פרטי הכניסה, להראות את ארבעת כפתורי הפתיחה, ולהעתיק את הסיסמה.
 
 מה הקהל צריך לראות: בדיקה לפני התקנה, התקנה עד הצלחה, וכתובות לכל המוצרים.
@@ -629,7 +629,7 @@ DCGM_FI_DEV_GPU_UTIL
 
 תסריט:
 
-1. באפליקציה ללחוץ Delete everything.
+1. באפליקציה ללחוץ Delete everything, ואז לאשר Delete everything בחלון.
 2. להראות שהפעולה מסירה את Run:ai, את agentgateway, את kagent, את Agent Substrate, את Docker, ואת kind, kubectl ו-Helm.
 3. Homebrew נשאר על המחשב.
 4. אחרי המחיקה, Check again. אם שום רכיב לא מותקן, Delete everything חוזר להיות אפור.

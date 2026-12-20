@@ -190,7 +190,9 @@ final class InstallerModel: ObservableObject {
                 guard let self else { timer.invalidate(); return }
                 if self.screen == .ready {
                     timer.invalidate()
-                    self.startInstall()
+                    if !self.allComponentsInstalled {
+                        self.startInstall()
+                    }
                 } else if self.screen == .blocked {
                     timer.invalidate()
                 }
@@ -200,6 +202,12 @@ final class InstallerModel: ObservableObject {
 
     var canDelete: Bool {
         componentCheckIds.contains { id in
+            checks.first(where: { $0.id == id })?.ok == true
+        }
+    }
+
+    var allComponentsInstalled: Bool {
+        componentCheckIds.allSatisfy { id in
             checks.first(where: { $0.id == id })?.ok == true
         }
     }
@@ -410,6 +418,7 @@ final class InstallerModel: ObservableObject {
 struct InstallerView: View {
     @StateObject private var model = InstallerModel()
     @State private var logOpen = true
+    @State private var confirmDelete = false
 
     private var logScreen: Bool {
         model.screen == .installing || model.screen == .removing || model.screen == .failed
@@ -433,6 +442,14 @@ struct InstallerView: View {
                 model.startChecks()
                 model.autoInstallWhenReady()
             }
+        }
+        .alert("Delete everything?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete everything", role: .destructive) {
+                model.startDelete()
+            }
+        } message: {
+            Text("This removes Run:ai, agentgateway, kagent, Agent Substrate, Docker Desktop, kind, kubectl, and Helm from this Mac.")
         }
     }
 
@@ -613,6 +630,9 @@ struct InstallerView: View {
             if model.screen != .ready {
                 Text("Something is missing before installation.")
                     .font(.arial(13, weight: .semibold))
+            } else if model.allComponentsInstalled {
+                Text("Every component is already installed.")
+                    .font(.arial(13, weight: .semibold))
             }
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -668,8 +688,8 @@ struct InstallerView: View {
                 }
                 Button("Start installation") { model.startInstall() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(model.screen != .ready)
-                Button("Delete everything") { model.startDelete() }
+                    .disabled(model.screen != .ready || model.allComponentsInstalled)
+                Button("Delete everything") { confirmDelete = true }
                     .disabled(!model.canDelete)
             }
         }
@@ -859,7 +879,7 @@ struct InstallerView: View {
                     }
                 }
                 Spacer()
-                Button("Delete everything") { model.startDelete() }
+                Button("Delete everything") { confirmDelete = true }
             }
         }
     }
@@ -886,7 +906,7 @@ struct InstallerView: View {
                 Button("Check again") { model.startChecks() }
                 Button("Try again") { model.startInstall() }
                 Spacer()
-                Button("Delete everything") { model.startDelete() }
+                Button("Delete everything") { confirmDelete = true }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: logOpen ? .infinity : nil, alignment: .topLeading)

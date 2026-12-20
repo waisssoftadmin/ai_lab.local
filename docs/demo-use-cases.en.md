@@ -182,7 +182,7 @@ Script:
 1. Open `ai_lab.local`.
 2. On the architecture screen, show the order: Mac, Docker, containers, cluster, then Run:ai with agentgateway, kagent, and Agent Substrate.
 3. Continue. Show Mac CPUs, Mac memory, disk, registries, and ports.
-4. If the installation already exists, show the check screen with the component versions. If nothing is installed, Delete everything is gray.
+4. If the installation already exists, show the check screen with the component versions. Start installation stays unavailable while every component is installed. If nothing is installed, Delete everything is gray.
 5. At the end, open the login details, show the four open buttons, and copy the password.
 
 What the audience should see: a check before installation, installation through success, and an address for every product.
@@ -629,7 +629,7 @@ Goal: show that the local installation can be removed.
 
 Script:
 
-1. In the app, click Delete everything.
+1. In the app, click Delete everything, then confirm Delete everything in the dialog.
 2. Show that the action removes Run:ai, agentgateway, kagent, Agent Substrate, Docker, and kind, kubectl, and Helm.
 3. Homebrew stays on the Mac.
 4. After the delete, Check again. If nothing is installed, Delete everything is gray again.
