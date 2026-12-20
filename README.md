@@ -1,5 +1,7 @@
 # ai_lab.local
 
+<img src="mac/ai-lab-icon.png" alt="ai_lab.local" width="96" />
+
 Mac installer for the open-source NVIDIA Run:ai platform, agentgateway, kagent, and Agent Substrate, published by WAISSSOFT. The current app version is 1.0.23. The login details screen has a Back button and open buttons for Run:ai, agentgateway, kagent, and Prometheus. The check screen shows the installed version of each component. The check screen requires at least 8 CPUs and 16 GiB of memory before installation starts. The package installs the `ai_lab.local` app. The app shows the local architecture, checks this Mac, installs Homebrew, Docker, and the other required tools when they are missing, and then installs the full platform, agentgateway, kagent, and Agent Substrate.
 
 ## Download

@@ -20,8 +20,7 @@ cp "$ROOT/install-runai-full.sh" "$APP/Contents/Resources/install-runai-full.sh"
 chmod 755 "$APP/Contents/Resources/install-runai-full.sh" "$APP/Contents/MacOS/AILabLocal"
 
 echo "drawing icon"
-swiftc -O -framework AppKit -o "$BUILD/make-icon" "$MAC/make-icon.swift"
-"$BUILD/make-icon" "$BUILD/icon-1024.png"
+cp "$MAC/ai-lab-icon.png" "$BUILD/icon-1024.png"
 ICONSET="$BUILD/AppIcon.iconset"
 mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do
