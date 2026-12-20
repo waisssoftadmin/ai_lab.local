@@ -79,6 +79,8 @@ final class InstallerModel: ObservableObject {
     @Published var gatewayKeyA = ""
     @Published var gatewayKeyB = ""
     @Published var kagentURL = ""
+    @Published var agentgatewayUIURL = ""
+    @Published var prometheusURL = ""
     @Published var loginDetailsFromCheck = false
     @Published var demoRunning = false
     @Published var demoResult = ""
@@ -145,6 +147,9 @@ final class InstallerModel: ObservableObject {
         gatewayURL = ""
         gatewayKeyA = ""
         gatewayKeyB = ""
+        kagentURL = ""
+        agentgatewayUIURL = ""
+        prometheusURL = ""
         demoResult = ""
         DispatchQueue.global(qos: .userInitiated).async {
             let (_, output) = self.runScript(["check"])
@@ -324,7 +329,7 @@ final class InstallerModel: ObservableObject {
         }
     }
 
-    func readCredentials() -> (String, String, String, String, String, String, String)? {
+    func readCredentials() -> (String, String, String, String, String, String, String, String, String)? {
         let (code, output) = runScript(["credentials"])
         guard code == 0 else { return nil }
         var url = ""
@@ -334,6 +339,8 @@ final class InstallerModel: ObservableObject {
         var gatewayKeyA = ""
         var gatewayKeyB = ""
         var kagentURL = ""
+        var agentgatewayUIURL = ""
+        var prometheusURL = ""
         for line in output.split(separator: "\n") {
             if line.hasPrefix("URL=") { url = String(line.dropFirst(4)) }
             if line.hasPrefix("USER=") { username = String(line.dropFirst(5)) }
@@ -342,12 +349,16 @@ final class InstallerModel: ObservableObject {
             if line.hasPrefix("GATEWAY_KEY_A=") { gatewayKeyA = String(line.dropFirst(14)) }
             if line.hasPrefix("GATEWAY_KEY_B=") { gatewayKeyB = String(line.dropFirst(14)) }
             if line.hasPrefix("KAGENT_URL=") { kagentURL = String(line.dropFirst(11)) }
+            if line.hasPrefix("AGENTGATEWAY_UI_URL=") { agentgatewayUIURL = String(line.dropFirst(20)) }
+            if line.hasPrefix("PROMETHEUS_URL=") { prometheusURL = String(line.dropFirst(15)) }
         }
         guard !url.isEmpty, !username.isEmpty, !password.isEmpty else { return nil }
-        return (url, username, password, gatewayURL, gatewayKeyA, gatewayKeyB, kagentURL)
+        if agentgatewayUIURL.isEmpty { agentgatewayUIURL = "https://agentgateway.runai.localhost/ui/" }
+        if prometheusURL.isEmpty { prometheusURL = "https://prometheus.runai.localhost/graph" }
+        return (url, username, password, gatewayURL, gatewayKeyA, gatewayKeyB, kagentURL, agentgatewayUIURL, prometheusURL)
     }
 
-    func applyCredentials(_ creds: (String, String, String, String, String, String, String)) {
+    func applyCredentials(_ creds: (String, String, String, String, String, String, String, String, String)) {
         url = creds.0
         username = creds.1
         password = creds.2
@@ -355,6 +366,8 @@ final class InstallerModel: ObservableObject {
         gatewayKeyA = creds.4
         gatewayKeyB = creds.5
         kagentURL = creds.6
+        agentgatewayUIURL = creds.7
+        prometheusURL = creds.8
     }
 
     func copyPassword() {
@@ -368,6 +381,14 @@ final class InstallerModel: ObservableObject {
 
     func openKagent() {
         if let link = URL(string: kagentURL) { NSWorkspace.shared.open(link) }
+    }
+
+    func openAgentgateway() {
+        if let link = URL(string: agentgatewayUIURL) { NSWorkspace.shared.open(link) }
+    }
+
+    func openPrometheus() {
+        if let link = URL(string: prometheusURL) { NSWorkspace.shared.open(link) }
     }
 
     func runGatewayDemo() {
@@ -755,49 +776,82 @@ struct InstallerView: View {
     }
 
     private var successView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Installation finished successfully")
+        VStack(alignment: .leading, spacing: 16) {
+            Text(model.loginDetailsFromCheck ? "Login details" : "Installation finished successfully")
                 .font(.arial(17, weight: .semibold))
-            Text("The Run:ai interface opened in the browser. Sign in with the username and password below. The agentgateway demo uses a local mock model, so it does not need a paid API key. kagent is the agent dashboard. A live agent conversation needs a model provider.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            labeled("Address", model.url)
-            labeled("Username", model.username)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Password").font(.arial(13, weight: .semibold))
-                Text(model.password)
-                    .font(.arial(14))
-                    .textSelection(.enabled)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(nsColor: .textBackgroundColor))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3)))
-            }
-            if !model.gatewayURL.isEmpty {
-                labeled("Gateway", model.gatewayURL)
-                labeled("Team A key", model.gatewayKeyA)
-                labeled("Team B key", model.gatewayKeyB)
-                Text("A request with no key returns 401. Team A can call the local model. Team B has a small token budget and returns 429 after that budget is used.")
-                    .font(.arial(12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !model.kagentURL.isEmpty {
-                labeled("kagent", model.kagentURL)
-                Text("Agent Substrate runs each agent in a gVisor sandbox. This Mac has no /dev/kvm, so the installer uses gVisor rather than a microVM.")
-                    .font(.arial(12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text("The site uses a local certificate. If the browser shows a warning, continue to the site.")
+            Text("Open a component below. The browser may warn about the local certificate; continue to the site.")
                 .font(.arial(12))
                 .foregroundStyle(.secondary)
-            if !model.demoResult.isEmpty {
-                Text(model.demoResult)
-                    .font(.arial(12))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Button("Open Run:ai") { model.openGUI() }
+                    .keyboardShortcut(.defaultAction)
+                Button("Open agentgateway") { model.openAgentgateway() }
+                Button("Open kagent") { model.openKagent() }
+                Button("Open Prometheus") { model.openPrometheus() }
+                Spacer()
             }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Run:ai").font(.arial(13, weight: .semibold))
+                detailLine("Address", model.url)
+                detailLine("Username", model.username)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Password")
+                        .font(.arial(12))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 92, alignment: .leading)
+                    Text(model.password)
+                        .font(.arial(13))
+                        .textSelection(.enabled)
+                    Spacer()
+                    Button("Copy password") { model.copyPassword() }
+                }
+            }
+
+            if !model.gatewayURL.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("agentgateway").font(.arial(13, weight: .semibold))
+                        Spacer()
+                        Button(model.demoRunning ? "Running demo…" : "Run gateway demo") { model.runGatewayDemo() }
+                            .disabled(model.demoRunning)
+                    }
+                    detailLine("API", model.gatewayURL)
+                    detailLine("Team A key", model.gatewayKeyA)
+                    detailLine("Team B key", model.gatewayKeyB)
+                    Text("A request with no key returns 401. Team A can call the local model. Team B returns 429 after its token budget is used.")
+                        .font(.arial(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !model.demoResult.isEmpty {
+                        Text(model.demoResult)
+                            .font(.arial(12))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            if !model.kagentURL.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("kagent").font(.arial(13, weight: .semibold))
+                    detailLine("Dashboard", model.kagentURL)
+                    Text("Agent Substrate runs each agent in a gVisor sandbox. A live conversation needs a model provider.")
+                        .font(.arial(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if !model.prometheusURL.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Prometheus").font(.arial(13, weight: .semibold))
+                    detailLine("Metrics", model.prometheusURL)
+                }
+            }
+
             HStack {
                 Button("Back") {
                     if model.loginDetailsFromCheck && !model.checks.isEmpty {
@@ -807,19 +861,22 @@ struct InstallerView: View {
                         model.startChecks()
                     }
                 }
-                Button("Copy password") { model.copyPassword() }
-                Button("Open Run:ai") { model.openGUI() }
-                    .keyboardShortcut(.defaultAction)
-                if !model.gatewayURL.isEmpty {
-                    Button(model.demoRunning ? "Running demo…" : "Run gateway demo") { model.runGatewayDemo() }
-                        .disabled(model.demoRunning)
-                }
-                if !model.kagentURL.isEmpty {
-                    Button("Open kagent") { model.openKagent() }
-                }
                 Spacer()
                 Button("Delete everything") { model.startDelete() }
             }
+        }
+    }
+
+    private func detailLine(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.arial(12))
+                .foregroundStyle(.secondary)
+                .frame(width: 92, alignment: .leading)
+            Text(value)
+                .font(.arial(13))
+                .textSelection(.enabled)
+            Spacer()
         }
     }
 

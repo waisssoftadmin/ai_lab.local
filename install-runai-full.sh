@@ -31,6 +31,8 @@ AGW_VERSION="v1.8.1"
 GWAPI_VERSION="1.7.0"
 KAGENT_VERSION="1.1.0"
 KAGENT_URL="https://kagent.runai.localhost"
+AGENTGATEWAY_UI_URL="https://agentgateway.runai.localhost/ui/"
+PROMETHEUS_URL="https://prometheus.runai.localhost/graph"
 URL="https://${DOMAIN}"
 CHART_VERSION="3.0.30"
 KIND_NODE_IMAGE="kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
@@ -723,6 +725,8 @@ save_credentials() {
     printf 'GATEWAY_KEY_A=%s\n' "$TEAM_A_KEY"
     printf 'GATEWAY_KEY_B=%s\n' "$TEAM_B_KEY"
     printf 'KAGENT_URL=%s\n' "$KAGENT_URL"
+    printf 'AGENTGATEWAY_UI_URL=%s\n' "$AGENTGATEWAY_UI_URL"
+    printf 'PROMETHEUS_URL=%s\n' "$PROMETHEUS_URL"
   } >"$CREDS_FILE"
 }
 
@@ -735,6 +739,8 @@ print_credentials() {
   printf '  Team A key  %s\n' "$TEAM_A_KEY"
   printf '  Team B key  %s\n' "$TEAM_B_KEY"
   printf '  kagent      %s\n' "$KAGENT_URL"
+  printf '  agentgateway UI  %s\n' "$AGENTGATEWAY_UI_URL"
+  printf '  Prometheus  %s\n' "$PROMETHEUS_URL"
   printf '\n  The site uses a local certificate. If the browser warns, continue to the site.\n'
   printf '  A request to the gateway without a key returns 401. Team B has a small token budget.\n'
   printf '  kagent is the agent dashboard. Agent Substrate runs each agent in a gVisor sandbox.\n\n'
@@ -833,6 +839,9 @@ metadata:
   name: local-gateway
   namespace: agentgateway-system
 spec:
+  rawConfig:
+    config:
+      adminAddr: 0.0.0.0:15000
   service:
     spec:
       type: ClusterIP
@@ -1432,6 +1441,107 @@ YAML
   ok "kagent and Agent Substrate are installed"
 }
 
+publish_component_uis() {
+  [[ -f "$CERT_DIR/tls.crt" && -f "$CERT_DIR/tls.key" ]] || fail "the local TLS certificate is missing"
+
+  k -n agentgateway-system create secret tls agentgateway-tls \
+    --cert="$CERT_DIR/tls.crt" --key="$CERT_DIR/tls.key" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+    || fail "could not store the agentgateway certificate"
+  k apply -f - >>"$LOG_FILE" 2>&1 <<'YAML' || fail "could not publish the agentgateway UI"
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway-ui
+  namespace: agentgateway-system
+spec:
+  selector:
+    app.kubernetes.io/name: agentgateway-proxy
+    gateway.networking.k8s.io/gateway-name: agentgateway-proxy
+  ports:
+    - name: ui
+      port: 15000
+      targetPort: 15000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agentgateway-ui
+  namespace: agentgateway-system
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - agentgateway.runai.localhost
+      secretName: agentgateway-tls
+  rules:
+    - host: agentgateway.runai.localhost
+      http:
+        paths:
+          - path: /ui
+            pathType: Prefix
+            backend:
+              service:
+                name: agentgateway-ui
+                port:
+                  number: 15000
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: agentgateway-ui
+                port:
+                  number: 15000
+YAML
+
+  k -n monitoring create secret tls prometheus-tls \
+    --cert="$CERT_DIR/tls.crt" --key="$CERT_DIR/tls.key" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+    || fail "could not store the Prometheus certificate"
+  k apply -f - >>"$LOG_FILE" 2>&1 <<'YAML' || fail "could not publish the Prometheus UI"
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prometheus-ui
+  namespace: monitoring
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - prometheus.runai.localhost
+      secretName: prometheus-tls
+  rules:
+    - host: prometheus.runai.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prometheus-operator-kube-p-prometheus
+                port:
+                  number: 9090
+YAML
+}
+
+verify_component_uis() {
+  local code=""
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 "$AGENTGATEWAY_UI_URL" || true)"
+    [[ "$code" == "200" ]] && break
+    sleep 2
+  done
+  [[ "$code" == "200" ]] || fail "the agentgateway UI did not answer"
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 "$PROMETHEUS_URL" || true)"
+    [[ "$code" == "200" || "$code" == "302" ]] && break
+    sleep 2
+  done
+  [[ "$code" == "200" || "$code" == "302" ]] || fail "the Prometheus UI did not answer"
+  ok "agentgateway UI and Prometheus UI are ready"
+}
+
 verify_kagent() {
   local code=""
   local i
@@ -1811,6 +1921,9 @@ PY
 
   step_begin "Verifying kagent"
   verify_kagent
+  publish_component_uis
+  verify_component_uis
+  save_credentials
   progress_write success "Run:ai, agentgateway, kagent and Agent Substrate are ready"
   step_end
 
@@ -1949,11 +2062,10 @@ do_install_tools() {
 }
 
 do_credentials() {
-  if check_ui && [[ -f "$CREDS_FILE" ]]; then
-    cat "$CREDS_FILE"
-    exit 0
-  fi
   if check_ui && check_connected; then
+    mkdir -p "$LOG_DIR"
+    LOG_FILE="${LOG_DIR}/credentials.log"
+    publish_component_uis
     save_credentials
     cat "$CREDS_FILE"
     exit 0
