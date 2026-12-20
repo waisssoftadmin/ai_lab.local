@@ -654,11 +654,6 @@ struct InstallerView: View {
                     }
                 }
             }
-            if !model.username.isEmpty && model.screen == .ready {
-                Text("Run:ai, agentgateway, kagent, and Agent Substrate are already installed. You can install again, or open the login details.")
-                    .font(.arial(12))
-                    .foregroundStyle(.secondary)
-            }
             HStack {
                 Button("Back") { model.screen = .architecture }
                 Button("Check again") { model.startChecks() }
