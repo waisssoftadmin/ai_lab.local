@@ -25,7 +25,7 @@ Delete everything removes Run:ai, agentgateway, kagent, Agent Substrate, Docker 
 
 ## Demo guide
 
-Use cases and demonstration scripts are in [docs/demo-use-cases.he.md](docs/demo-use-cases.he.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
+Day-to-day use cases and demonstration scripts for Run:ai, agentgateway, kagent, Agent Substrate, and Prometheus are in [docs/demo-use-cases.he.md](docs/demo-use-cases.he.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
 
 ## Build
 

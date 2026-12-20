@@ -1,42 +1,60 @@
 # מסמך הדגמה: ai_lab.local
 
-מסמך זה מתאר מה אפשר להדגים עם ההתקנה המקומית של NVIDIA Run:ai על Mac, ואיך להעביר כל הדגמה. ההתקנה מריצה את פלטפורמת Run:ai המלאה בגרסה `3.0.30`, את agentgateway בקוד פתוח, את kagent ואת Agent Substrate, על אשכול Kubernetes מקומי בשם `runai-full`.
-
-הממשק נמצא בכתובת `https://runai.localhost`. פרטי הכניסה מוצגים באפליקציית `ai_lab.local` בסוף ההתקנה:
-
-| שדה | ערך |
-| --- | --- |
-| Address | `https://runai.localhost` |
-| Username | `admin@runai.localhost` |
-| Password | `RunaiLocal1!` |
-
-הדפדפן עשוי להזהיר על התעודה המקומית. בהדגמה ממשיכים לאתר.
+מסמך זה מתאר איך משתמשים ביום-יום בכל המוצרים שההתקנה המקומית מעלה על Mac אחד, ואיך להדגים כל שימוש. ההתקנה מריצה את פלטפורמת NVIDIA Run:ai המלאה בגרסה `3.0.30`, את agentgateway `v1.8.1`, ואת kagent ו-Agent Substrate בגרסה `1.1.0`, על אשכול Kubernetes מקומי בשם `runai-full` עם Kubernetes `v1.37.0`.
 
 הגרסה האנגלית של המדריך: [demo-use-cases.en.md](demo-use-cases.en.md).
 
+## כתובות ומסכים
+
+אחרי ההתקנה, האפליקציה `ai_lab.local` מציגה את פרטי הכניסה וארבעה כפתורי פתיחה: Open Run:ai, Open agentgateway, Open kagent, Open Prometheus.
+
+| מוצר | כתובת | למה פותחים אותו ביום-יום |
+| --- | --- | --- |
+| Run:ai | `https://runai.localhost` | מכסות, סביבות עבודה, אימון, תור |
+| agentgateway API | `https://gateway.runai.localhost/v1/chat/completions` | קריאת מודל עם מפתח צוות |
+| agentgateway UI | `https://agentgateway.runai.localhost/ui/` | מבט על השער, המסלול, המודל והמדיניות שרצים עכשיו |
+| kagent | `https://kagent.runai.localhost` | סוכנים, harness, מודל, וכלי MCP |
+| Prometheus | `https://prometheus.runai.localhost/graph` | יעדי ניטור, קיבולת GPU, ושאילתות |
+
+| שדה Run:ai | ערך |
+| --- | --- |
+| Username | `admin@runai.localhost` |
+| Password | `RunaiLocal1!` |
+
+| מפתח agentgateway | ערך | מכסה לדקה |
+| --- | --- | --- |
+| Team A | `demo-team-a` | `100000` טוקנים |
+| Team B | `demo-team-b` | `40` טוקנים |
+
+הדפדפן עשוי להזהיר על התעודה המקומית בכל אחת מהכתובות. בהדגמה ממשיכים לאתר פעם אחת בכל כתובת.
+
 ## מה ההתקנה הזו כוללת
 
-| רכיב | מה מותקן |
-| --- | --- |
-| ממשק Run:ai | ממשק הניהול המלא, כולל Organization, Workload manager והגדרות |
-| אשכול | אשכול kind יחיד בשם `runai-full`, עם צומת אחד |
-| GPU | 4 כרטיסים מדומים מסוג `NVIDIA-A10`, עם 24564 MiB לכל כרטיס |
-| תזמון | `kai-resource-management` ו-`karta` |
-| ניטור | Prometheus בסיסי, בלי Grafana |
-| כניסה | Keycloak מקומי, משתמש מנהל אחד |
-| agentgateway | שער בקוד פתוח באותו אשכול, עם מודל מדומה מקומי, שני מפתחות הדגמה ומכסת טוקנים |
-| kagent | לוח הסוכנים בכתובת `https://kagent.runai.localhost`, עם ה-harness ובריכת העובדים |
-| Agent Substrate | מריץ כל סוכן בארגז חול gVisor. ב-Mac הזה אין `/dev/kvm`, ולכן ההתקנה משתמשת ב-gVisor ולא ב-microVM |
+| רכיב | מה מותקן | שימוש יומי |
+| --- | --- | --- |
+| ממשק Run:ai | ממשק הניהול המלא, כולל Organization, Workload manager והגדרות | חלוקת GPU, שליחת עבודה, מעקב אחרי תור |
+| אשכול | kind בשם `runai-full`, צומת אחד `runai-full-control-plane` | בסיס לכל המוצרים |
+| GPU | 4 כרטיסים מדומים מסוג `NVIDIA-A10`, עם 24564 MiB לכל כרטיס | המתזמן רואה אותם ככרטיסים |
+| תזמון | `kai-resource-management` ו-`karta` | הקצאה, המתנה, ושיתוף כרטיס |
+| תור | `q-4500000`, שם תצוגה `default` | עבודה שממתינה למשאב |
+| Node pool | `default` | ברירת המחדל ביצירת פרויקט |
+| ניטור | Prometheus, בלי Grafana ובלי Alertmanager | בדיקת יעדים ושאילתות |
+| כניסה | Keycloak מקומי, משתמש מנהל אחד | כניסה ל-Run:ai |
+| agentgateway | Gateway `agentgateway-proxy`, מסלול `local-model`, מודל מדומה `httpbun`, שני מפתחות ושתי מדיניות | תעבורת מודל עם מפתח ומכסת טוקנים |
+| kagent | לוח, harnesses, model config, ושני שרתי MCP | הגדרת סוכן וכליו |
+| Agent Substrate | בריכת עובדים `kagent-default` וארגז חול `gvisor-default` | הרצת הסוכן בבידוד |
 
-הכרטיסים המדומים מופיעים למתזמן כ-GPU אמיתיים. הם מאפשרים להדגים תור, מכסה, הקצאה ושיתוף כרטיס. הם לא מריצים חישוב CUDA על ה-Mac. אין ב-Mac הזה כרטיס NVIDIA פיזי.
+הכרטיסים המדומים מופיעים למתזמן כ-GPU. הם מאפשרים להדגים תור, מכסה, הקצאה ושיתוף כרטיס. הם לא מריצים חישוב CUDA על ה-Mac. אין ב-Mac הזה כרטיס NVIDIA פיזי.
+
+בבדיקה החיה של ההתקנה הזו, לפני הדגמה, לא היו פרויקטים ולא היו workloads ב-Run:ai. ב-kagent לא היה סוכן מוגדר. ה-harnesses, ה-model config, שרתי ה-MCP ובריכת העובדים כן היו קיימים.
 
 ## מה חייבים לומר בתחילת כל הדגמה
 
 משפט פתיחה מומלץ:
 
-> זו התקנה מקומית של Run:ai על Mac אחד. הפלטפורמה, הממשק והמתזמן אמיתיים. ארבעת כרטיסי ה-GPU מדומים, ולכן נראה תזמון, מכסות ותורים. לא נראה אימון מודל על חומרת NVIDIA.
+> זו התקנה מקומית על Mac אחד. Run:ai מתזמן GPU. agentgateway הוא הכניסה לקריאות מודל. kagent מגדיר סוכנים, ו-Agent Substrate מריץ אותם בארגז חול. Prometheus מראה שהרכיבים חיים. ארבעת כרטיסי ה-GPU מדומים, ומודל השער מדומה. שיחת סוכן חיה צריכה ספק מודל אמיתי.
 
-אין להציג את ההדגמה כהוכחה לביצועי אימון, לזמן ריצה של מודל, או לניצולת GPU אמיתית.
+אין להציג את ההדגמה כהוכחה לביצועי אימון, לזמן ריצה של מודל, לניצולת GPU אמיתית, או לשיחת סוכן שעונה בלי ספק מודל.
 
 ## מגבלות שקובעות מה אפשר להדגים
 
@@ -44,18 +62,23 @@
 | --- | --- | --- |
 | GPU פיזי | אין | אין להריץ את תמונת האימון `kubeflow/pytorch-dist-mnist` כהוכחת אימון. התהליך מצפה ל-CUDA. |
 | מספר צמתים | צומת אחד | אימון מבוזר על כמה צמתים לא ניתן להדגמה. |
-| Inference | Knative לא הותקן | יצירת Inference והגשה של מודל אינן חלק מהדגמת Run:ai. הדגמת agentgateway משתמשת במודל מדומה מקומי, לא בשירות inference של Run:ai. |
+| Inference של Run:ai | Knative לא הותקן | יצירת Inference והגשה של מודל אינן חלק מהדגמת Run:ai. קריאת המודל בהדגמה עוברת ב-agentgateway אל מודל מדומה. |
 | NIM | לא הותקן | אין הדגמת NIM. |
-| Grafana | כבוי | הדשבורד של Run:ai זמין. Grafana לא. |
+| Grafana | כבוי | Prometheus זמין. Grafana לא. |
+| מודל kagent | `default-model-config` הוא OpenAI `gpt-6.1-terra` | בלי `OPENAI_API_KEY` אמיתי בהתקנה, המפתח השמור הוא ערך מקומי שאינו מאפשר שיחה חיה. |
+| מודל השער | `httpbun`, שם הבקשה `local-demo` | המודל המדומה מחזיר טקסט. הוא אינו ספק שקורא לכלים של סוכן. |
+| ארגז חול | gVisor | ב-Mac הזה אין `/dev/kvm`, ולכן Agent Substrate משתמש ב-gVisor. |
+| ממשק agentgateway | קריאה בלבד | הבקר דוחף את ההגדרה לשער. שינוי יומי נעשה במשאבי Kubernetes, ואז נקרא בממשק. |
 | משאבי Mac | לפחות 8 CPUs ו-16 GiB | Mac חלש יותר נעצר במסך הבדיקה לפני ההתקנה. |
 | רשת | נדרשת בהתקנה ובמשיכת תמונות | לפני הדגמה מושכים מראש את התמונות שבשימוש. |
 
 ## הכנה לפני הדגמה
 
 1. לוודא שההתקנה הסתיימה, ושהאשכול במצב Connected.
-2. לפתוח את `https://runai.localhost` ולהתחבר.
-3. לאשר את אזהרת התעודה פעם אחת בדפדפן של ההדגמה.
-4. למשוך מראש את התמונות, כדי שההדגמה לא תמתין להורדה:
+2. לפתוח את `ai_lab.local` ולוודא שארבעת כפתורי הפתיחה עובדים.
+3. לאשר את אזהרת התעודה פעם אחת בכל כתובת: Run:ai, agentgateway UI, השער, kagent, Prometheus.
+4. להתחבר ל-Run:ai.
+5. למשוך מראש את התמונות, כדי שההדגמה לא תמתין להורדה:
 
 ```bash
 export KUBECONFIG="$HOME/.runai-local/full/kubeconfig"
@@ -63,20 +86,34 @@ docker pull jupyter/scipy-notebook
 docker pull ubuntu:22.04
 ```
 
-5. לסגור workloads שנשארו מהכנה קודמת.
-6. להכין שני חלונות: הממשק, וטרמינל עם ה-kubeconfig למעלה אם רוצים להראות את ה-Pods מאחורי הממשק.
+6. לסגור workloads שנשארו מהכנה קודמת.
+7. להכין את הממשקים וטרמינל עם ה-kubeconfig למעלה.
 
-בדיקה קצרה שהאשכול רואה 4 GPUs:
+בדיקה קצרה שכל המוצרים עונים:
 
 ```bash
+export KUBECONFIG="$HOME/.runai-local/full/kubeconfig"
 kubectl get nodes -o custom-columns='NAME:.metadata.name,GPU:.status.capacity.nvidia\.com/gpu'
+curl -sk -o /dev/null -w 'runai %{http_code}\n' https://runai.localhost/
+curl -sk -o /dev/null -w 'agentgateway ui %{http_code}\n' https://agentgateway.runai.localhost/ui/
+curl -sk -o /dev/null -w 'kagent %{http_code}\n' https://kagent.runai.localhost/
+curl -sk -o /dev/null -w 'prometheus %{http_code}\n' https://prometheus.runai.localhost/graph
 ```
 
-התוצאה הצפויה היא `4`.
+התוצאה הצפויה ל-GPU היא `4`. Run:ai, ממשק agentgateway ו-kagent מחזירים `200`. Prometheus מחזיר `302` ומעביר לגרף.
 
-## משאבים קבועים לכל התסריטים
+בדיקת היום-יום של kagent ו-Agent Substrate:
 
-יוצרים פעם אחת, לפני הקהל או בתחילת ההדגמה.
+```bash
+kubectl -n kagent get harnesses,modelconfigs,remotemcpservers
+kubectl get workerpools.ate.dev,sandboxconfigs.ate.dev -A
+```
+
+התוצאה הצפויה: harnesses בשמות `claude-default`, `codex-default`, `kagent-default`. model config בשם `default-model-config` עם ספק OpenAI ומודל `gpt-6.1-terra`. שני שרתי MCP, `kagent-api` ו-`kagent-tool-server`, במצב Accepted. בריכת העובדים `kagent-default` עם Ready `1`, וארגז החול `gvisor-default`.
+
+## משאבים קבועים לתסריטי Run:ai
+
+יוצרים פעם אחת, לפני הקהל או בתחילת ההדגמה. בהתקנה טרייה הרשימות האלה ריקות.
 
 ### מחלקה
 
@@ -113,13 +150,26 @@ kubectl get nodes -o custom-columns='NAME:.metadata.name,GPU:.status.capacity.nv
 
 ל-workspace של Jupyter עדיף `2Gi`.
 
+## מי משתמש במה ביום-יום
+
+| תפקיד | מוצר | פעולה יומית |
+| --- | --- | --- |
+| מנהל פלטפורמה | Run:ai | מכסה, פרויקט, ומדיניות |
+| חוקר | Run:ai | פותח Jupyter, עוצר כשסיים, ומחזיר את ה-GPU |
+| מפתח יישום | agentgateway | קורא למודל עם מפתח הצוות |
+| מפעיל שער | agentgateway UI | בודק שהמסלול והמדיניות מחוברים, ואז משנה משאב Kubernetes כשצריך |
+| בעל פלטפורמת סוכנים | kagent | בודק harness, מודל, וכלי MCP לפני שמגדיר סוכן |
+| תשתית סוכנים | Agent Substrate | בודק שבריכת העובדים מוכנה ושהסוכן ירוץ ב-gVisor |
+| תפעול | Prometheus | בודק יעדים, קיבולת GPU, ושהמתזמן והתור נאספים |
+
 ## סדר הדגמה מומלץ
 
 | אורך | מה להראות |
 | --- | --- |
-| 15 דקות | התקנה או כניסה, 4 GPUs, פרויקט, Jupyter, GPU אחד שמוקצה |
-| 30 דקות | כל ה-15 דקות, ואז מכסה, workload שממתין, ושחרור המשאב |
-| 60 דקות | כל ה-30 דקות, ואז שני פרויקטים, שיתוף GPU, עצירה והמשך, מבט על התור, הדגמת agentgateway, ולוח kagent |
+| 15 דקות | בדיקת בוקר של כל הכתובות, כניסה ל-Run:ai, 4 GPUs, Jupyter |
+| 30 דקות | כל ה-15 דקות, ואז מכסה, תור, וקריאת agentgateway בלי מפתח ועם מפתח |
+| 60 דקות | כל ה-30 דקות, ואז שני צוותים, שיתוף GPU, ממשק agentgateway, לוח kagent, בריכת העובדים, ושאילתת Prometheus |
+| יום עבודה | התסריט ב-use case 24: בוקר תפעול, עבודת חוקר, קריאת יישום, בדיקת סוכנים, וסגירה |
 
 ## use case 1: התקנה מקומית עד מסך הכניסה
 
@@ -130,16 +180,31 @@ kubectl get nodes -o custom-columns='NAME:.metadata.name,GPU:.status.capacity.nv
 תסריט:
 
 1. לפתוח את `ai_lab.local`.
-2. במסך הארכיטקטורה להראות את הסדר: Mac, Docker, containers, אשכול, Run:ai.
+2. במסך הארכיטקטורה להראות את הסדר: Mac, Docker, containers, אשכול, ואז Run:ai עם agentgateway, kagent ו-Agent Substrate.
 3. Continue. להראות Mac CPUs, Mac memory, disk, registries ו-ports.
-4. אם ההתקנה כבר קיימת, להראות Start installation ואת Delete everything. אם שום רכיב לא מותקן, Delete everything אפור.
-5. בסוף לפתוח את פרטי הכניסה ולהעתיק את הסיסמה.
+4. אם ההתקנה כבר קיימת, להראות את מסך הבדיקה עם גרסאות הרכיבים. אם שום רכיב לא מותקן, Delete everything אפור.
+5. בסוף לפתוח את פרטי הכניסה, להראות את ארבעת כפתורי הפתיחה, ולהעתיק את הסיסמה.
 
-מה הקהל צריך לראות: בדיקה לפני התקנה, התקנה עד הצלחה, וכתובת כניסה.
+מה הקהל צריך לראות: בדיקה לפני התקנה, התקנה עד הצלחה, וכתובות לכל המוצרים.
 
 מה לא לעשות: לא להתחיל התקנה מלאה מול קהל, אלא אם יש זמן ואין צורך בתוצאה מיידית.
 
-## use case 2: כניסה ומבט על האשכול
+## use case 2: בדיקת בוקר של כל המוצרים
+
+מטרה: להראות את תחילת יום העבודה. לפני שמישהו שולח עבודה או קורא למודל, בודקים שכל מסך עונה.
+
+תסריט:
+
+1. באפליקציה ללחוץ Open Run:ai, Open agentgateway, Open kagent, Open Prometheus.
+2. ב-Run:ai להתחבר ולהראות שהאשכול `runai-full` במצב Connected.
+3. בממשק agentgateway להראות שהדף נטען.
+4. ב-kagent להראות שהלוח נטען.
+5. ב-Prometheus להראות שהגרף נפתח.
+6. בטרמינל להריץ את בדיקת הכתובות ואת בדיקת ה-GPU מסעיף ההכנה.
+
+משפט לקהל: "זה סבב הבוקר. כל מוצר נפתח בכתובת שלו. אחר כך כל תפקיד ממשיך במסך שלו."
+
+## use case 3: כניסה ומבט על האשכול
 
 מטרה: להראות שהממשק המקומי מחובר לאשכול, ושיש 4 GPUs מדומים.
 
@@ -154,7 +219,7 @@ kubectl get nodes -o custom-columns='NAME:.metadata.name,GPU:.status.capacity.nv
 
 משפט לקהל: "המספר 4 הוא מה שהמתזמן רואה. אלה כרטיסי `NVIDIA-A10` מדומים."
 
-## use case 3: חלוקת משאבים בין צוותים
+## use case 4: חלוקת משאבים בין צוותים
 
 מטרה: להראות שמנהל מגדיר מחלקה, פרויקטים ומכסת GPU, ושכל פרויקט מקבל רק את החלק שלו.
 
@@ -168,7 +233,7 @@ kubectl get nodes -o custom-columns='NAME:.metadata.name,GPU:.status.capacity.nv
 
 מה הקהל צריך לראות: אותה תשתית מחולקת לשני צוותים, עם מספר GPU שונה לכל צוות.
 
-## use case 4: סביבת עבודה עם Jupyter
+## use case 5: סביבת עבודה עם Jupyter
 
 מטרה: להראות חוקר שנכנס לסביבת עבודה בדפדפן, בלי להתקין Python על המחשב שלו.
 
@@ -197,7 +262,7 @@ print("workspace is running")
 
 אם החיבור נכשל: לא להמשיך לנסות מול הקהל. להראות את מצב ה-workload, ולומר שהתמונה עדיין נמשכת או שה-Pod לא הגיע ל-Running.
 
-## use case 5: עבודת אימון שמתוזמנת על GPU
+## use case 6: עבודת אימון שמתוזמנת על GPU
 
 מטרה: להראות workload מסוג Training שמבקש GPU, נכנס לתור, ומקבל כרטיס.
 
@@ -218,9 +283,9 @@ print("workspace is running")
 
 משפט לקהל: "המתזמן הקצה כרטיס לעבודת האימון. העבודה עצמה כאן רק מחזיקה את הכרטיס, כי אין במחשב GPU פיזי שמריץ את האימון."
 
-## use case 6: תור כשהמכסה נגמרת
+## use case 7: תור כשהמכסה נגמרת
 
-מטרה: להראות שעבודה נוספת לא נדחית בשקט. היא ממתינה עד שמתפנה GPU.
+מטרה: להראות שעבודה נוספת לא נעלמת. היא ממתינה עד שמתפנה GPU.
 
 הכנה: `research` עם מכסה 2. `lab1` ו-`train1` רצים, ושניהם מחזיקים GPU.
 
@@ -234,7 +299,7 @@ print("workspace is running")
 
 מה הקהל צריך לראות: המכסה נאכפת, והעבודה הבאה נכנסת כשהמשאב משתחרר.
 
-## use case 7: שני צוותים על אותם 4 כרטיסים
+## use case 8: שני צוותים על אותם 4 כרטיסים
 
 מטרה: להראות שפרויקט אחד לא לוקח את כל האשכול.
 
@@ -250,7 +315,7 @@ print("workspace is running")
 
 משפט לקהל: "הצוות השני קיבל את המכסה שלו. הוא לא נחסם על ידי הצוות הראשון, וגם לא יכול לעבור את המכסה שלו."
 
-## use case 8: שיתוף כרטיס אחד בין שתי עבודות
+## use case 9: שיתוף כרטיס אחד בין שתי עבודות
 
 מטרה: להראות GPU fraction. שתי עבודות יכולות לחלוק כרטיס אחד.
 
@@ -267,7 +332,7 @@ print("workspace is running")
 
 אם מסך ה-fraction שונה בגרסה הזו: בטופס המשאב לבחור GPU devices `1`, להפעיל fraction, ולבקש 50% מזיכרון ההתקן.
 
-## use case 9: עצירה והמשך של סביבת עבודה
+## use case 10: עצירה והמשך של סביבת עבודה
 
 מטרה: להראות שסביבת עבודה אפשר לעצור כדי לשחרר GPU, ולהחזיר אותה אחר כך.
 
@@ -281,7 +346,7 @@ print("workspace is running")
 
 מה הקהל צריך לראות: המשאב לא נשאר תפוס כשהחוקר לא עובד.
 
-## use case 10: עבודה שמבקשת יותר ממה שיש
+## use case 11: עבודה שמבקשת יותר ממה שיש
 
 מטרה: להראות שהמתזמן לא מפעיל עבודה שאין לה מספיק כרטיסים.
 
@@ -291,9 +356,9 @@ print("workspace is running")
 2. להראות שהעבודה לא רצה, כי מכסת הפרויקט היא 2.
 3. למחוק או לעצור את `too-big` בסוף ההדגמה, כדי שלא יישאר בתור.
 
-משפט לקהל: "הבקשה נשארת גלויה כממתינה. היא לא נכשלת בשקט, והיא לא לוקחת כרטיסים מפרויקט אחר."
+משפט לקהל: "הבקשה נשארת גלויה כממתינה. היא לא לוקחת כרטיסים מפרויקט אחר."
 
-## use case 11: מבט תפעולי על העבודות
+## use case 12: מבט תפעולי על העבודות
 
 מטרה: להראות שמנהל רואה מי מחזיק משאב, בלי להיכנס לכל Pod.
 
@@ -307,7 +372,7 @@ print("workspace is running")
 
 אם עמודת ניצולת GPU מציגה 0 או ערך ריק: לומר שזה צפוי, כי הכרטיסים מדומים ואין חישוב GPU אמיתי למדוד.
 
-## use case 12: משתמש נוסף והרשאה לפרויקט אחד
+## use case 13: משתמש נוסף והרשאה לפרויקט אחד
 
 מטרה: להראות שמנהל יכול ליצור משתמש ולתת לו גישה רק לצוות שלו.
 
@@ -321,7 +386,7 @@ print("workspace is running")
 
 אם יצירת משתמש מקומי לא זמינה במסך: לא לאלתר מול הקהל. להראות את רשימת ה-subjects על הפרויקט, ולהסביר שהגישה נקבעת שם.
 
-## use case 13: מדיניות על פרויקט
+## use case 14: מדיניות על פרויקט
 
 מטרה: להראות שמנהל יכול לחייב ערך, למשל זמן ריצה או כמות GPU, במקום לסמוך על מי שמגיש את העבודה.
 
@@ -334,35 +399,16 @@ print("workspace is running")
 
 אם מסך המדיניות לא מופיע: לדלג. לא להציג את זה כתקלה של ההדגמה.
 
-## use case 14: agentgateway, מפתח API ומכסת טוקנים
+## use case 15: יישום קורא למודל עם מפתח צוות
 
-מטרה: להראות ש-agentgateway רץ באותו אשכול מקומי, דורש מפתח API, מחזיר תשובת מודל, ועוצר צוות אחרי מכסת הטוקנים.
+מטרה: להראות את השימוש היומי של מפתח יישום. הקוד לא פונה למודל ישירות. הוא שולח בקשה ל-agentgateway עם מפתח הצוות.
 
-השער לא פונה למודל בתשלום. הוא שולח את הבקשה למודל מדומה מקומי בשם `httpbun`. מפתחות ההדגמה הם מפתחות מקומיים:
-
-| פריט | ערך |
-| --- | --- |
-| Gateway | `https://gateway.runai.localhost/v1/chat/completions` |
-| Team A key | `demo-team-a` |
-| Team B key | `demo-team-b` |
-
-משפט מומלץ:
-
-> Run:ai מתזמן את העבודות. agentgateway הוא נקודת הכניסה לתעבורת המודל. בקשה צריכה מפתח API. לכל צוות יכולה להיות מכסת טוקנים. ההדגמה המקומית משתמשת במודל מדומה, כי כרטיסי ה-GPU ב-Mac הזה מדומים.
+השער שולח את הבקשה למודל מדומה מקומי. שם המודל בבקשה הוא `local-demo`.
 
 תסריט:
 
-1. אחרי ההתקנה לפתוח את `ai_lab.local` ולהראות את כתובת השער ואת שני המפתחות.
-2. ללחוץ Run gateway demo. האפליקציה בודקת שלוש תוצאות: בלי מפתח חוזר 401, צוות A מקבל 200, וצוות B מקבל 429 אחרי מכסת הטוקנים.
-3. כדי להראות את אותן קריאות בטרמינל:
-
-```bash
-curl -sk https://gateway.runai.localhost/v1/chat/completions \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"local-demo","messages":[{"role":"user","content":"demo"}]}'
-```
-
-הסטטוס הצפוי הוא 401.
+1. באפליקציה להראות את כתובת ה-API ואת מפתח Team A.
+2. להריץ:
 
 ```bash
 curl -sk https://gateway.runai.localhost/v1/chat/completions \
@@ -371,26 +417,213 @@ curl -sk https://gateway.runai.localhost/v1/chat/completions \
   -d '{"model":"local-demo","messages":[{"role":"user","content":"demo"}],"httpbun":{"content":"agentgateway demo response with enough tokens to count"}}'
 ```
 
-הסטטוס הצפוי הוא 200, והתשובה כוללת `agentgateway demo response`.
+3. להראות סטטוס 200, ושהתשובה כוללת `agentgateway demo response`.
 
-4. לחזור על הקריאה של צוות A עם `demo-team-b` עד שהסטטוס הופך ל-429. לצוות B יש מכסת טוקנים קטנה לדקה אחת.
+משפט לקהל: "ביום-יום היישום מחזיק מפתח צוות. השער בודק את המפתח, ואז מעביר את הבקשה למודל."
 
-אם הדגמת השער כבר רצה באותה דקה, צוות B עלול לקבל 429 כבר בקריאה הראשונה. ממתינים דקה ומריצים שוב.
+## use case 16: קריאה בלי מפתח נעצרת
 
-## use case 15: kagent ו-Agent Substrate
-
-מטרה: להראות ש-kagent ו-Agent Substrate מותקנים באותו אשכול מקומי, ולפתוח את לוח הסוכנים.
-
-הלוח נמצא בכתובת `https://kagent.runai.localhost`. הדפדפן עשוי להזהיר על התעודה המקומית. ממשיכים לאתר.
+מטרה: להראות שהשער דורש מפתח לפני שהוא מעביר בקשה למודל.
 
 תסריט:
 
-1. באפליקציה לוחצים Open kagent, או פותחים את `https://kagent.runai.localhost`.
-2. מראים שלוח kagent נטען.
-3. אומרים ש-kagent מגדיר את הסוכן, ו-Agent Substrate מריץ אותו בארגז חול gVisor.
-4. שיחה חיה צריכה ספק מודל שיודע לקרוא לכלים. המודל המדומה של השער אינו ספק כזה. אין להציג צ'אט ריק ככישלון של ההתקנה.
+1. להריץ את אותה כתובת בלי כותרת Authorization:
 
-## use case 16: מחיקה וחזרה למחשב נקי
+```bash
+curl -sk -o /dev/null -w '%{http_code}\n' https://gateway.runai.localhost/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"local-demo","messages":[{"role":"user","content":"demo"}]}'
+```
+
+2. להראות שהסטטוס הוא 401.
+3. באפליקציה אפשר גם ללחוץ Run gateway demo. היא בודקת 401 בלי מפתח, 200 לצוות A, ו-429 לצוות B.
+
+מה הקהל צריך לראות: בלי מפתח הבקשה נעצרת בשער.
+
+## use case 17: צוות שמגיע למכסת הטוקנים
+
+מטרה: להראות שמכסת טוקנים נאכפת על הצוות, גם כשהמפתח תקין.
+
+לצוות B יש 40 טוקנים לדקה. התשובה הארוכה של ההדגמה ממלאת את המכסה מהר.
+
+תסריט:
+
+1. לחזור על קריאת use case 15 עם `demo-team-b` במקום `demo-team-a`.
+2. להראות שהקריאה הראשונה יכולה להצליח.
+3. לחזור על הקריאה עד שהסטטוס הופך ל-429.
+4. להסביר שהמכסה מתאפסת אחרי דקה.
+
+אם הדגמת השער כבר רצה באותה דקה, צוות B עלול לקבל 429 כבר בקריאה הראשונה. ממתינים דקה ומריצים שוב.
+
+משפט לקהל: "לכל צוות יכולה להיות מכסה משלו. צוות A ממשיך לעבוד בזמן שצוות B נעצר."
+
+## use case 18: מפעיל השער קורא את ההגדרה החיה
+
+מטרה: להראות את מסך היום-יום של מי שמתפעל את agentgateway. הממשק מציג את מה שהשער קיבל. הוא לקריאה בלבד, כי הבקר דוחף את ההגדרה ממשאבי Kubernetes.
+
+תסריט:
+
+1. לפתוח `https://agentgateway.runai.localhost/ui/`, או ללחוץ Open agentgateway.
+2. להראות שהממשק נטען, ושהוא מציג את ההגדרה הפעילה של השער.
+3. בטרמינל להראות את אותם משאבים:
+
+```bash
+export KUBECONFIG="$HOME/.runai-local/full/kubeconfig"
+kubectl -n agentgateway-system get gateway,httproute,agentgatewaybackend,agentgatewaypolicy
+```
+
+4. להראות:
+   - Gateway `agentgateway-proxy` במצב PROGRAMMED
+   - HTTPRoute `local-model`
+   - Backend `local-model` במצב Accepted
+   - Policy `demo-keys` ו-Policy `demo-token-budget`, שתיהן Accepted ו-Attached
+5. להראות את המכסות במדיניות:
+
+```bash
+kubectl -n agentgateway-system get agentgatewaypolicy demo-token-budget -o jsonpath='{.spec.traffic.rateLimit}{"\n"}'
+```
+
+6. לומר ששינוי יומי, למשל מכסה אחרת, נעשה במשאב `AgentgatewayPolicy`. אחרי שהבקר מעדכן את השער, הממשק מראה את הערך החדש.
+
+מה הקהל צריך לראות: הממשק וה-kubectl מתארים את אותו שער. הממשק הוא חלון למצב החי.
+
+אם הממשק לא נטען: לבדוק שהכתובת מסתיימת ב-`/ui/`. הנתיב `/config_dump` לא פורסם החוצה, והוא מחזיר 404.
+
+## use case 19: פתיחת יום בפלטפורמת הסוכנים
+
+מטרה: להראות מה בעל פלטפורמת הסוכנים בודק לפני שהוא מגדיר סוכן.
+
+תסריט:
+
+1. לפתוח `https://kagent.runai.localhost`, או ללחוץ Open kagent.
+2. להראות שהלוח נטען.
+3. בלוח, אם המסכים מופיעים, לפתוח את רשימת ה-harness, את הגדרת המודל, ואת שרתי ה-MCP.
+4. בטרמינל להראות את אותם אובייקטים:
+
+```bash
+export KUBECONFIG="$HOME/.runai-local/full/kubeconfig"
+kubectl -n kagent get harnesses,modelconfigs,remotemcpservers
+```
+
+5. להראות שלושה harnesses: `kagent-default`, `claude-default`, `codex-default`.
+6. להראות ש-`default-model-config` מצביע ל-OpenAI ולמודל `gpt-6.1-terra`.
+7. להראות ששני שרתי MCP, `kagent-api` ו-`kagent-tool-server`, במצב Accepted.
+8. לומר שבהתקנה הזו עדיין אין סוכן מוגדר. היום-יום מתחיל מהמשאבים האלה, ואחר כך יוצרים סוכן שמשתמש בהם.
+
+מה הקהל צריך לראות: kagent כבר מכיל את סביבת העבודה של הסוכן: איך הוא רץ, לאיזה מודל הוא פונה, ואילו כלים זמינים לו.
+
+## use case 20: מה צריך כדי שסוכן יענה
+
+מטרה: להראות את הגבול של השיחה החיה, בלי להציג לוח ריק כתקלה.
+
+תסריט:
+
+1. להשאיר את לוח kagent פתוח.
+2. לומר ששיחה חיה צריכה ספק מודל שיודע לקרוא לכלים.
+3. להראות שהמודל המדומה של agentgateway מחזיר טקסט קבוע, ולכן הוא לא ממלא את התפקיד הזה.
+4. אם ההתקנה נעשתה בלי `OPENAI_API_KEY`, לומר שהמפתח השמור הוא ערך מקומי, ושהשיחה לא תענה.
+5. אם לפני ההתקנה הוגדר `OPENAI_API_KEY` אמיתי, אפשר לנסות שיחה אחת. אם היא לא עונה, עוצרים ומראים את model config ואת מצב ה-harness.
+
+משפט לקהל: "ההתקנה מכינה את kagent ואת הכלים. התשובה של הסוכן תלויה בספק המודל."
+
+## use case 21: Agent Substrate מריץ את הסוכן בארגז חול
+
+מטרה: להראות את שכבת ההרצה. kagent מגדיר את הסוכן. Agent Substrate מחזיק בריכת עובדים ומריץ כל סוכן בארגז חול.
+
+תסריט:
+
+1. להריץ:
+
+```bash
+export KUBECONFIG="$HOME/.runai-local/full/kubeconfig"
+kubectl get sandboxconfigs.ate.dev
+kubectl -n kagent get workerpools.ate.dev
+kubectl -n ate-system get pods
+kubectl -n kagent get pods
+```
+
+2. להראות sandbox בשם `gvisor-default`.
+3. להראות worker pool בשם `kagent-default`, עם Desired `1` ו-Ready `1`, ושה-sandbox שלו הוא `gvisor-default`.
+4. ב-`ate-system` להראות שה-pods של הבקרה רצים: `ate-api-server`, `ate-controller`, `atelet`.
+5. ב-`kagent` להראות ש-`kagent-controller`, `kagent-ui`, ו-pod של בריכת העובדים רצים.
+6. לומר שב-Mac הזה אין `/dev/kvm`, ולכן הארגז הוא gVisor.
+
+אם `kubectl ate` זמין אחרי ההתקנה, אפשר להוסיף:
+
+```bash
+export PATH="$HOME/.runai-local/full/bin:$PATH"
+kubectl ate --help
+```
+
+הפקודה הזו רק מראה שהכלי של Agent Substrate מותקן. את מצב הבריכה מראים ב-`kubectl get`.
+
+משפט לקהל: "ביום-יום בודקים שהבריכה מוכנה. כשסוכן רץ, הוא רץ בעובד של הבריכה, בתוך ארגז החול."
+
+## use case 22: Prometheus בתחילת המשמרת
+
+מטרה: להראות איך תפעול בודק שהניטור אוסף את הרכיבים.
+
+תסריט:
+
+1. לפתוח `https://prometheus.runai.localhost/graph`, או ללחוץ Open Prometheus.
+2. לפתוח את דף Targets.
+3. להראות שהיעדים של Run:ai במצב up: `runai-scheduler-default`, `queue-controller`, `project-controller`, `nodepool-controller`, `runai-agent`.
+4. להראות ש-`nvidia-dcgm-exporter`, `kubelet`, ו-`kube-state-metrics` במצב up.
+5. אם `kube-scheduler`, `kube-controller-manager`, `kube-etcd`, או `kube-proxy` מופיעים down: לומר שבאשכול kind המקומי היעדים האלה לא נפתחים לאיסוף. שאר היעדים של הפלטפורמה הם הבדיקה של היום-יום.
+
+בבדיקה החיה היו 28 יעדים פעילים, ו-24 מהם היו up.
+
+אפשר להראות את אותו מספר מה-API:
+
+```bash
+curl -sk https://prometheus.runai.localhost/api/v1/targets \
+  | python3 -c 'import json,sys; ts=json.load(sys.stdin)["data"]["activeTargets"]; print(len(ts), "targets", sum(t["health"]=="up" for t in ts), "up")'
+```
+
+## use case 23: שאילתת GPU ב-Prometheus
+
+מטרה: להראות שתפעול יכול לשאול את Prometheus על הקיבולת שהמתזמן רואה, ועל סדרות ה-GPU שהאקספורטר מדווח.
+
+תסריט:
+
+1. בתיבת השאילתה להריץ:
+
+```promql
+kube_node_status_capacity{resource="nvidia_com_gpu"}
+```
+
+2. להראות שהערך הוא 4, על הצומת `runai-full-control-plane`.
+3. להריץ:
+
+```promql
+DCGM_FI_DEV_GPU_UTIL
+```
+
+4. להראות 4 סדרות, עם `modelName="NVIDIA-A10"`.
+5. לומר שהסדרות מוכיחות שהאקספורטר מדווח. הן לא מוכיחות ניצולת של חישוב אמיתי, כי הכרטיסים מדומים.
+
+אחרי use case 6 אפשר לחזור ל-Prometheus ולהראות שהיעדים של המתזמן והתור עדיין up בזמן שהעבודה רצה. זו בדיקת תפעול, לא מדידת ביצועים.
+
+## use case 24: יום עבודה שעובר בין המוצרים
+
+מטרה: להראות את הזרימה היומית על אותה התקנה, בלי לקפוץ בין מוצרים בלי הקשר.
+
+משך: כ-20 דקות, אחרי שהמשאבים של Run:ai כבר קיימים.
+
+תסריט:
+
+1. בוקר: use case 2, ואז use case 22. כל המסכים עונים, ויעדי Run:ai ב-Prometheus במצב up.
+2. מנהל: use case 4, אם הפרויקטים עוד לא קיימים.
+3. חוקר: use case 5. Jupyter רץ, ופרויקט `research` מחזיק GPU אחד.
+4. תפעול: use case 12, ואז use case 23. רואים מי מחזיק GPU, ו-Prometheus עדיין מדווח 4 כרטיסים.
+5. מפתח יישום: use case 16 ואז use case 15. בלי מפתח 401, עם מפתח צוות A התשובה חוזרת.
+6. מפעיל שער: use case 18. המדיניות שחסמה את הקריאה בלי מפתח מופיעה בממשק וב-kubectl.
+7. בעל פלטפורמת סוכנים: use case 19 ואז use case 21. ה-harness, המודל, הכלים ובריכת העובדים מוכנים.
+8. סוגרים עם use case 20: שיחה חיה ממתינה לספק מודל.
+
+משפט לקהל: "זה אותו Mac ואותו אשכול. Run:ai מחלק GPU. agentgateway מקבל את קריאות המודל. kagent ו-Agent Substrate מכינים את הרצת הסוכן. Prometheus מראה שהחלקים האלה חיים."
+
+## use case 25: מחיקה וחזרה למחשב נקי
 
 מטרה: להראות שאפשר להסיר את ההתקנה המקומית.
 
@@ -401,7 +634,7 @@ curl -sk https://gateway.runai.localhost/v1/chat/completions \
 3. Homebrew נשאר על המחשב.
 4. אחרי המחיקה, Check again. אם שום רכיב לא מותקן, Delete everything חוזר להיות אפור.
 
-לא להריץ את זה באמצע הדגמה של הממשק. זה סוגר את `https://runai.localhost`.
+לא להריץ את זה באמצע הדגמה. זה סוגר את כל הכתובות המקומיות.
 
 ## מה לא להדגים בהתקנה הזו
 
@@ -413,21 +646,28 @@ curl -sk https://gateway.runai.localhost/v1/chat/completions \
 | Inference עם Triton או Knative | Knative לא הותקן, ו-Triton מצפה ל-CUDA |
 | NIM | הרכיב לא הותקן |
 | Grafana | כבוי בהתקנה המקומית |
+| עריכת agentgateway מתוך הממשק | הממשק מציג את ההגדרה שהבקר דחף. השינוי נעשה במשאבי Kubernetes |
+| שיחת kagent בלי ספק מודל | המודל המדומה של השער לא קורא לכלים, והמפתח המקומי אינו מפתח OpenAI |
 | אשכול עם כמה Macs | ההתקנה בונה אשכול מקומי אחד |
 
 ## סגירת הדגמה
 
 1. לעצור או למחוק את כל ה-workloads שנוצרו.
 2. להשאיר את הפרויקטים אם תהיה הדגמה נוספת באותו יום.
-3. לומר שוב מה היה אמיתי ומה היה מדומה: הממשק, המכסות והתזמון אמיתיים. כרטיסי ה-GPU מדומים.
+3. לומר שוב מה היה אמיתי ומה היה מדומה: הממשקים, המכסות, התזמון, מפתחות השער, והגדרות kagent ו-Agent Substrate אמיתיים. כרטיסי ה-GPU ומודל השער מדומים. תשובת סוכן חיה תלויה בספק מודל.
 
 ## תקלות נפוצות בזמן הדגמה
 
 | מה רואים | מה לעשות |
 | --- | --- |
-| הדפדפן מזהיר על התעודה | להמשיך לאתר. התעודה נוצרה על ה-Mac הזה. |
+| הדפדפן מזהיר על התעודה | להמשיך לאתר. התעודה נוצרה על ה-Mac הזה. לאשר אותה בכל כתובת בנפרד. |
 | Workspace נשאר Pending | לבדוק שהפרויקט קיבל מכסת GPU, ושיש כרטיס פנוי. |
 | התמונה נמשכת זמן רב | לחכות. במשיכה הראשונה זה תקין. לכן מושכים תמונות לפני ההדגמה. |
 | Jupyter לא נפתח | לבדוק שה-workspace במצב Running, ואז CONNECT. |
 | עבודה עם 1 GPU לא רצה בפרויקט חדש | הפרויקט נוצר בלי מכסה, או בלי גישה למשתמש. |
+| ממשק agentgateway לא נפתח | לפתוח את הכתובת עם `/ui/` בסוף. |
+| צוות B מקבל 429 מיד | המכסה של הדקה כבר נוצלה. להמתין דקה. |
+| לוח kagent נפתח ואין תשובת סוכן | לבדוק את model config. בלי ספק מודל אמיתי זו המגבלה של ההתקנה. |
+| Prometheus מראה כמה יעדי control plane במצב down | באשכול kind זה צפוי. לבדוק שהיעדים של Run:ai, kubelet ו-DCGM במצב up. |
 | הממשק לא עולה | לפתוח את `ai_lab.local` ולבדוק שההתקנה הסתיימה. |
+| `kubectl` לא מוצא אשכול | להגדיר `KUBECONFIG` ל-`$HOME/.runai-local/full/kubeconfig`. אחרי Delete everything הקובץ כבר לא קיים. |
