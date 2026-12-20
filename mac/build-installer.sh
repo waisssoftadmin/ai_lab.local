@@ -57,7 +57,8 @@ productbuild --distribution "$MAC/Distribution.xml" \
   "$BUILD/RunAILocal.pkg"
 
 PKG="$DIST/ai_lab.local.pkg"
-swift - "$BUILD/icon-1024.png" "$BUILD/RunAILocal.pkg" <<'SWIFT'
+productsign --sign "$INSTALLER_IDENTITY" --timestamp "$BUILD/RunAILocal.pkg" "$PKG"
+swift - "$BUILD/icon-1024.png" "$PKG" <<'SWIFT'
 import AppKit
 let args = CommandLine.arguments
 guard let image = NSImage(contentsOfFile: args[1]) else {
@@ -69,6 +70,5 @@ if !NSWorkspace.shared.setIcon(image, forFile: args[2], options: []) {
     exit(1)
 }
 SWIFT
-productsign --sign "$INSTALLER_IDENTITY" --timestamp "$BUILD/RunAILocal.pkg" "$PKG"
 
 echo "built $PKG"
