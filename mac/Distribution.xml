@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
-    <title>run:ai.local</title>
+    <title>ai_lab.local</title>
     <organization>local.runai</organization>
     <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
     <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="true"/>
@@ -16,5 +16,5 @@
     <choice id="com.local.runai.installer" visible="false">
         <pkg-ref id="com.local.runai.installer"/>
     </choice>
-    <pkg-ref id="com.local.runai.installer" version="1.0.16" onConclusion="none">RunAILocal-component.pkg</pkg-ref>
+    <pkg-ref id="com.local.runai.installer" version="1.0.25" onConclusion="none">RunAILocal-component.pkg</pkg-ref>
 </installer-gui-script>

@@ -43,6 +43,8 @@ let stepTitles: [Int: String] = [
     14: "Verifying login",
     15: "Installing agentgateway",
     16: "Verifying the agent gateway",
+    17: "Installing kagent and Agent Substrate",
+    18: "Verifying kagent",
 ]
 
 let checkTitles: [String: String] = [
@@ -60,20 +62,26 @@ let checkTitles: [String: String] = [
     "cluster": "Local cluster",
     "runai": "Run:ai",
     "agentgateway": "agentgateway",
+    "kagent": "kagent",
+    "substrate": "Agent Substrate",
 ]
 
 let resourceCheckIds = ["brew", "cpus", "memory", "disk", "network", "ports"]
-let componentCheckIds = ["docker", "kind", "kubectl", "helm", "cluster", "runai", "agentgateway"]
+let componentCheckIds = ["docker", "kind", "kubectl", "helm", "cluster", "runai", "agentgateway", "kagent", "substrate"]
 
 @MainActor
 final class InstallerModel: ObservableObject {
     @Published var screen: Screen = .architecture
     @Published var checks: [CheckItem] = []
     @Published var step = 0
-    @Published var total = 16
+    @Published var total = 18
     @Published var gatewayURL = ""
     @Published var gatewayKeyA = ""
     @Published var gatewayKeyB = ""
+    @Published var kagentURL = ""
+    @Published var agentgatewayUIURL = ""
+    @Published var prometheusURL = ""
+    @Published var loginDetailsFromCheck = false
     @Published var demoRunning = false
     @Published var demoResult = ""
     @Published var detail = ""
@@ -84,8 +92,8 @@ final class InstallerModel: ObservableObject {
     @Published var password = ""
     @Published var logText = ""
     @Published var logCopied = false
-    @Published var estimateSeconds = 18 * 60
-    @Published var remainingSeconds = 18 * 60
+    @Published var estimateSeconds = 28 * 60
+    @Published var remainingSeconds = 28 * 60
     private var installStarted: Date?
 
     nonisolated let script: String
@@ -131,6 +139,7 @@ final class InstallerModel: ObservableObject {
 
     func startChecks() {
         screen = .checking
+        loginDetailsFromCheck = false
         checks = []
         url = ""
         username = ""
@@ -138,6 +147,9 @@ final class InstallerModel: ObservableObject {
         gatewayURL = ""
         gatewayKeyA = ""
         gatewayKeyB = ""
+        kagentURL = ""
+        agentgatewayUIURL = ""
+        prometheusURL = ""
         demoResult = ""
         DispatchQueue.global(qos: .userInitiated).async {
             let (_, output) = self.runScript(["check"])
@@ -178,7 +190,9 @@ final class InstallerModel: ObservableObject {
                 guard let self else { timer.invalidate(); return }
                 if self.screen == .ready {
                     timer.invalidate()
-                    self.startInstall()
+                    if !self.allComponentsInstalled {
+                        self.startInstall()
+                    }
                 } else if self.screen == .blocked {
                     timer.invalidate()
                 }
@@ -192,17 +206,23 @@ final class InstallerModel: ObservableObject {
         }
     }
 
+    var allComponentsInstalled: Bool {
+        componentCheckIds.allSatisfy { id in
+            checks.first(where: { $0.id == id })?.ok == true
+        }
+    }
+
     func startInstall() {
         screen = .installing
         step = 0
         percent = 0
         detail = "Starting the installation"
         failure = ""
-        estimateSeconds = 18 * 60
+        estimateSeconds = 28 * 60
         remainingSeconds = estimateSeconds
         installStarted = Date()
         try? FileManager.default.createDirectory(atPath: NSHomeDirectory() + "/.runai-local", withIntermediateDirectories: true)
-        try? "STATE=running\nSTEP=0\nTOTAL=16\nTITLE=\nDETAIL=starting\nPERCENT=0\n".write(toFile: progressFile, atomically: true, encoding: .utf8)
+        try? "STATE=running\nSTEP=0\nTOTAL=18\nTITLE=\nDETAIL=starting\nPERCENT=0\n".write(toFile: progressFile, atomically: true, encoding: .utf8)
         launch(["install"])
     }
 
@@ -303,6 +323,7 @@ final class InstallerModel: ObservableObject {
         if code == 0, let creds = readCredentials() {
             applyCredentials(creds)
             percent = 100
+            loginDetailsFromCheck = false
             screen = .success
             if let link = URL(string: url) { NSWorkspace.shared.open(link) }
         } else {
@@ -316,7 +337,7 @@ final class InstallerModel: ObservableObject {
         }
     }
 
-    func readCredentials() -> (String, String, String, String, String, String)? {
+    func readCredentials() -> (String, String, String, String, String, String, String, String, String)? {
         let (code, output) = runScript(["credentials"])
         guard code == 0 else { return nil }
         var url = ""
@@ -325,6 +346,9 @@ final class InstallerModel: ObservableObject {
         var gatewayURL = ""
         var gatewayKeyA = ""
         var gatewayKeyB = ""
+        var kagentURL = ""
+        var agentgatewayUIURL = ""
+        var prometheusURL = ""
         for line in output.split(separator: "\n") {
             if line.hasPrefix("URL=") { url = String(line.dropFirst(4)) }
             if line.hasPrefix("USER=") { username = String(line.dropFirst(5)) }
@@ -332,18 +356,26 @@ final class InstallerModel: ObservableObject {
             if line.hasPrefix("GATEWAY_URL=") { gatewayURL = String(line.dropFirst(12)) }
             if line.hasPrefix("GATEWAY_KEY_A=") { gatewayKeyA = String(line.dropFirst(14)) }
             if line.hasPrefix("GATEWAY_KEY_B=") { gatewayKeyB = String(line.dropFirst(14)) }
+            if line.hasPrefix("KAGENT_URL=") { kagentURL = String(line.dropFirst(11)) }
+            if line.hasPrefix("AGENTGATEWAY_UI_URL=") { agentgatewayUIURL = String(line.dropFirst(20)) }
+            if line.hasPrefix("PROMETHEUS_URL=") { prometheusURL = String(line.dropFirst(15)) }
         }
         guard !url.isEmpty, !username.isEmpty, !password.isEmpty else { return nil }
-        return (url, username, password, gatewayURL, gatewayKeyA, gatewayKeyB)
+        if agentgatewayUIURL.isEmpty { agentgatewayUIURL = "https://agentgateway.runai.localhost/ui/" }
+        if prometheusURL.isEmpty { prometheusURL = "https://prometheus.runai.localhost/graph" }
+        return (url, username, password, gatewayURL, gatewayKeyA, gatewayKeyB, kagentURL, agentgatewayUIURL, prometheusURL)
     }
 
-    func applyCredentials(_ creds: (String, String, String, String, String, String)) {
+    func applyCredentials(_ creds: (String, String, String, String, String, String, String, String, String)) {
         url = creds.0
         username = creds.1
         password = creds.2
         gatewayURL = creds.3
         gatewayKeyA = creds.4
         gatewayKeyB = creds.5
+        kagentURL = creds.6
+        agentgatewayUIURL = creds.7
+        prometheusURL = creds.8
     }
 
     func copyPassword() {
@@ -353,6 +385,18 @@ final class InstallerModel: ObservableObject {
 
     func openGUI() {
         if let link = URL(string: url) { NSWorkspace.shared.open(link) }
+    }
+
+    func openKagent() {
+        if let link = URL(string: kagentURL) { NSWorkspace.shared.open(link) }
+    }
+
+    func openAgentgateway() {
+        if let link = URL(string: agentgatewayUIURL) { NSWorkspace.shared.open(link) }
+    }
+
+    func openPrometheus() {
+        if let link = URL(string: prometheusURL) { NSWorkspace.shared.open(link) }
     }
 
     func runGatewayDemo() {
@@ -374,6 +418,7 @@ final class InstallerModel: ObservableObject {
 struct InstallerView: View {
     @StateObject private var model = InstallerModel()
     @State private var logOpen = true
+    @State private var confirmDelete = false
 
     private var logScreen: Bool {
         model.screen == .installing || model.screen == .removing || model.screen == .failed
@@ -398,13 +443,21 @@ struct InstallerView: View {
                 model.autoInstallWhenReady()
             }
         }
+        .alert("Delete everything?", isPresented: $confirmDelete) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete everything", role: .destructive) {
+                model.startDelete()
+            }
+        } message: {
+            Text("This removes Run:ai, agentgateway, kagent, Agent Substrate, Docker Desktop, kind, kubectl, and Helm from this Mac.")
+        }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("run:ai.local")
+            Text("ai_lab.local")
                 .font(.arial(26, weight: .semibold))
-            Text("Installs Homebrew when it is missing, then Docker, kind, kubectl, Helm, the full Run:ai platform, and agentgateway on this Mac. When it finishes, the login details and the gateway demo keys are shown here.")
+            Text("Local infrastructure for a learning lab and a demo. Installs Homebrew when it is missing, then Docker, kind, kubectl, Helm, Run:ai, agentgateway, kagent, Agent Substrate, and Prometheus on this Mac. When it finishes, the lab addresses and login details are shown here.")
                 .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -424,7 +477,7 @@ struct InstallerView: View {
             progressView(title: "Installation in progress")
         case .removing:
             VStack(alignment: .leading, spacing: 12) {
-                statusLine("Removing Run:ai, Docker, kind, kubectl, and Helm…")
+                statusLine("Removing Run:ai, agentgateway, kagent, Agent Substrate, Docker, kind, kubectl, and Helm…")
                 logPanel
             }
             .frame(maxWidth: .infinity, maxHeight: logOpen ? .infinity : nil, alignment: .topLeading)
@@ -434,7 +487,7 @@ struct InstallerView: View {
             failureView
         case .removed:
             VStack(alignment: .leading, spacing: 12) {
-                Text("Run:ai, Docker, kind, kubectl, and Helm were removed from this Mac.").font(.arial(15, weight: .semibold))
+                Text("Run:ai, agentgateway, kagent, Agent Substrate, Docker, kind, kubectl, and Helm were removed from this Mac.").font(.arial(15, weight: .semibold))
                 Button("Check again") { model.startChecks() }
             }
         }
@@ -444,7 +497,7 @@ struct InstallerView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("What will be installed")
                 .font(.arial(13, weight: .semibold))
-            Text("Each box sits inside the box around it. Docker Desktop runs on this Mac, and every Run:ai and agentgateway service runs as a container inside Docker.")
+            Text("This lab runs on one Mac. Each box sits inside the box around it. Docker Desktop runs on this Mac, and every Run:ai, agentgateway, kagent, Agent Substrate, and Prometheus service runs as a container inside Docker.")
                 .font(.arial(13))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -459,7 +512,7 @@ struct InstallerView: View {
 
     private var architectureDiagram: some View {
         VStack(alignment: .leading, spacing: 4) {
-            diagramBox("globe", Color(red: 0.12, green: 0.42, blue: 0.78), "Browser and demo requests on this Mac", "Run:ai at https://runai.localhost. Gateway at https://gateway.runai.localhost")
+            diagramBox("globe", Color(red: 0.12, green: 0.42, blue: 0.78), "Browser and demo requests on this Mac", "Run:ai at https://runai.localhost. Gateway at https://gateway.runai.localhost. kagent at https://kagent.runai.localhost")
             diagramArrow(Color(red: 0.12, green: 0.42, blue: 0.78))
             nestBox("laptopcomputer", Color(red: 0.25, green: 0.32, blue: 0.42), "This Mac", "kind, kubectl, and Helm are commands on the Mac") {
                 nestBox("shippingbox.fill", Color(red: 0.10, green: 0.45, blue: 0.78), "Docker Desktop", "Runs on this Mac and hosts the containers") {
@@ -475,6 +528,10 @@ struct InstallerView: View {
                                 containerChip("cpu.fill", Color(red: 0.46, green: 0.72, blue: 0.00), "Simulated GPUs", "4 × NVIDIA-A10")
                             }
                             containerChip("point.3.connected.trianglepath.dotted", Color(red: 0.10, green: 0.48, blue: 0.42), "agentgateway", "API keys, token budget, local model")
+                            HStack(alignment: .top, spacing: 8) {
+                                containerChip("person.2.fill", Color(red: 0.36, green: 0.28, blue: 0.68), "kagent", "Agent dashboard and harnesses")
+                                containerChip("lock.shield.fill", Color(red: 0.55, green: 0.28, blue: 0.22), "Agent Substrate", "gVisor sandbox for each agent")
+                            }
                         }
                     }
                 }
@@ -570,8 +627,13 @@ struct InstallerView: View {
 
     private var checksView: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(model.screen == .ready ? "You can install. Missing tools, including Homebrew and Docker, are installed first." : "Something is missing before installation.")
-                .font(.arial(13, weight: .semibold))
+            if model.screen != .ready {
+                Text("Something is missing before installation.")
+                    .font(.arial(13, weight: .semibold))
+            } else if model.allComponentsInstalled {
+                Text("Every component is already installed.")
+                    .font(.arial(13, weight: .semibold))
+            }
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Resources")
@@ -614,24 +676,20 @@ struct InstallerView: View {
                     }
                 }
             }
-            if !model.username.isEmpty && model.screen == .ready {
-                Text("Run:ai and agentgateway are already installed. You can install again, or open the login details.")
-                    .font(.arial(12))
-                    .foregroundStyle(.secondary)
-            }
             HStack {
                 Button("Back") { model.screen = .architecture }
                 Button("Check again") { model.startChecks() }
                 Spacer()
                 if !model.password.isEmpty && model.screen == .ready {
                     Button("Show login details") {
+                        model.loginDetailsFromCheck = true
                         model.screen = .success
                     }
                 }
                 Button("Start installation") { model.startInstall() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(model.screen != .ready)
-                Button("Delete everything") { model.startDelete() }
+                    .disabled(model.screen != .ready || model.allComponentsInstalled)
+                Button("Delete everything") { confirmDelete = true }
                     .disabled(!model.canDelete)
             }
         }
@@ -640,7 +698,7 @@ struct InstallerView: View {
     private func progressView(title: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.arial(13, weight: .semibold))
-            Text("Estimated time: about 18 minutes")
+            Text("Estimated time: about 28 minutes")
                 .font(.arial(13))
             Text(model.remainingSeconds > 0 ? "Time left: \(clock(model.remainingSeconds))" : "Still installing")
                 .font(.arial(13, weight: .medium))
@@ -735,53 +793,107 @@ struct InstallerView: View {
     }
 
     private var successView: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Installation finished successfully")
+        VStack(alignment: .leading, spacing: 16) {
+            Text(model.loginDetailsFromCheck ? "Login details" : "Installation finished successfully")
                 .font(.arial(17, weight: .semibold))
-            Text("The Run:ai interface opened in the browser. Sign in with the username and password below. The agentgateway demo uses a local mock model, so it does not need a paid API key.")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            labeled("Address", model.url)
-            labeled("Username", model.username)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Password").font(.arial(13, weight: .semibold))
-                Text(model.password)
-                    .font(.arial(14))
-                    .textSelection(.enabled)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(nsColor: .textBackgroundColor))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.3)))
-            }
-            if !model.gatewayURL.isEmpty {
-                labeled("Gateway", model.gatewayURL)
-                labeled("Team A key", model.gatewayKeyA)
-                labeled("Team B key", model.gatewayKeyB)
-                Text("A request with no key returns 401. Team A can call the local model. Team B has a small token budget and returns 429 after that budget is used.")
-                    .font(.arial(12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text("The site uses a local certificate. If the browser shows a warning, continue to the site.")
+            Text("Open a component below. The browser may warn about the local certificate; continue to the site.")
                 .font(.arial(12))
                 .foregroundStyle(.secondary)
-            if !model.demoResult.isEmpty {
-                Text(model.demoResult)
-                    .font(.arial(12))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Button("Copy password") { model.copyPassword() }
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
                 Button("Open Run:ai") { model.openGUI() }
                     .keyboardShortcut(.defaultAction)
-                if !model.gatewayURL.isEmpty {
-                    Button(model.demoRunning ? "Running demo…" : "Run gateway demo") { model.runGatewayDemo() }
-                        .disabled(model.demoRunning)
+                Button("Open agentgateway") { model.openAgentgateway() }
+                Button("Open kagent") { model.openKagent() }
+                Button("Open Prometheus") { model.openPrometheus() }
+                Spacer()
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Run:ai").font(.arial(13, weight: .semibold))
+                detailLine("Address", model.url)
+                detailLine("Username", model.username)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Password")
+                        .font(.arial(12))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 92, alignment: .leading)
+                    Text(model.password)
+                        .font(.arial(13))
+                        .textSelection(.enabled)
+                    Spacer()
+                    Button("Copy password") { model.copyPassword() }
+                }
+            }
+
+            if !model.gatewayURL.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("agentgateway").font(.arial(13, weight: .semibold))
+                        Spacer()
+                        Button(model.demoRunning ? "Running demo…" : "Run gateway demo") { model.runGatewayDemo() }
+                            .disabled(model.demoRunning)
+                    }
+                    detailLine("API", model.gatewayURL)
+                    detailLine("Team A key", model.gatewayKeyA)
+                    detailLine("Team B key", model.gatewayKeyB)
+                    Text("A request with no key returns 401. Team A can call the local model. Team B returns 429 after its token budget is used.")
+                        .font(.arial(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !model.demoResult.isEmpty {
+                        Text(model.demoResult)
+                            .font(.arial(12))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            if !model.kagentURL.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("kagent").font(.arial(13, weight: .semibold))
+                    detailLine("Dashboard", model.kagentURL)
+                    Text("Agent Substrate runs each agent in a gVisor sandbox. A live conversation needs a model provider.")
+                        .font(.arial(12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            if !model.prometheusURL.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Prometheus").font(.arial(13, weight: .semibold))
+                    detailLine("Metrics", model.prometheusURL)
+                }
+            }
+
+            HStack {
+                Button("Back") {
+                    if model.loginDetailsFromCheck && !model.checks.isEmpty {
+                        model.loginDetailsFromCheck = false
+                        model.screen = .ready
+                    } else {
+                        model.startChecks()
+                    }
                 }
                 Spacer()
-                Button("Delete everything") { model.startDelete() }
+                Button("Delete everything") { confirmDelete = true }
             }
+        }
+    }
+
+    private func detailLine(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.arial(12))
+                .foregroundStyle(.secondary)
+                .frame(width: 92, alignment: .leading)
+            Text(value)
+                .font(.arial(13))
+                .textSelection(.enabled)
+            Spacer()
         }
     }
 
@@ -794,7 +906,7 @@ struct InstallerView: View {
                 Button("Check again") { model.startChecks() }
                 Button("Try again") { model.startInstall() }
                 Spacer()
-                Button("Delete everything") { model.startDelete() }
+                Button("Delete everything") { confirmDelete = true }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: logOpen ? .infinity : nil, alignment: .topLeading)
@@ -885,13 +997,13 @@ struct RunAILocalApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        WindowGroup("run:ai.local") {
+        WindowGroup("ai_lab.local") {
             InstallerView()
         }
         .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button("About run:ai.local") {
+                Button("About ai_lab.local") {
                     AboutPanel.show()
                 }
             }
@@ -925,7 +1037,7 @@ enum AboutPanel {
         }
         let hosting = NSHostingController(rootView: AboutView())
         let window = NSWindow(contentViewController: hosting)
-        window.title = "About run:ai.local"
+        window.title = "About ai_lab.local"
         window.styleMask = [.titled, .closable]
         window.appearance = NSAppearance(named: .aqua)
         window.backgroundColor = .white
@@ -948,9 +1060,12 @@ struct AboutView: View {
                     .frame(width: 210)
                     .accessibilityLabel("WAISSSOFT")
             }
-            Text("run:ai.local")
+            Text("ai_lab.local")
                 .font(.arial(15, weight: .semibold))
                 .foregroundStyle(Color.black)
+            Text("Learning lab and demo infrastructure")
+                .font(.arial(12))
+                .foregroundStyle(Color.black.opacity(0.62))
             Text("Version \(appVersion)")
                 .font(.arial(12))
                 .foregroundStyle(Color.black.opacity(0.62))

@@ -40,11 +40,13 @@ The local interface is `https://runai.localhost`. The agentgateway UI is `https:
 
 A live agent conversation needs a model provider. The local gateway mock does not answer agent tool calls. If `OPENAI_API_KEY` is set before installation, the installer stores that key for kagent.
 
-Delete everything removes Run:ai, agentgateway, kagent, Agent Substrate, Docker Desktop, kind, kubectl, and Helm.
+When every component is already installed, Start installation stays unavailable. Delete everything asks for confirmation, then removes Run:ai, agentgateway, kagent, Agent Substrate, Docker Desktop, kind, kubectl, and Helm.
 
 ## Demo guide
 
 Day-to-day use cases for the learning lab and demo are in [docs/demo-use-cases.he.md](docs/demo-use-cases.he.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
+
+The installed versions and configuration of this lab are in [docs/installed-configuration.en.md](docs/installed-configuration.en.md).
 
 ## Build
 

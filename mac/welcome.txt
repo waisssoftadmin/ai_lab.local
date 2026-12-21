@@ -1,5 +1,5 @@
-This installer places the run:ai.local app in Applications.
+This installer places the ai_lab.local app in Applications.
 
-After installation the app opens, checks this Mac, and installs the full Run:ai platform with its web interface.
+ai_lab.local is local infrastructure for a learning lab and a demo. After installation the app opens, checks this Mac, and installs Run:ai, agentgateway, kagent, Agent Substrate, and Prometheus.
 
 A network connection is required. If Homebrew, Docker, kind, kubectl, or Helm are missing, the app installs them.

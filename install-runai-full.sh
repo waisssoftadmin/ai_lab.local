@@ -2,9 +2,9 @@
 #
 # install-runai-full.sh
 #
-# Installs the open-source NVIDIA Run:ai platform (control plane + cluster)
-# and agentgateway on this Mac, inside one local kind cluster, and prints
-# the login details and the gateway demo keys.
+# Installs the open-source NVIDIA Run:ai platform (control plane + cluster),
+# agentgateway, kagent and Agent Substrate on this Mac, inside one local
+# kind cluster, and prints the login details and the gateway demo keys.
 #
 # Usage:
 #   ./install-runai-full.sh install       install or repair, safe to re-run
@@ -12,7 +12,7 @@
 #   ./install-runai-full.sh status        one status screen
 #   ./install-runai-full.sh credentials   URL, username and password
 #   ./install-runai-full.sh demo-gateway  run the agentgateway demonstration
-#   ./install-runai-full.sh delete        remove Run:ai, agentgateway, Docker, kind, kubectl and helm
+#   ./install-runai-full.sh delete        remove Run:ai, agentgateway, kagent, Agent Substrate, Docker, kind, kubectl and helm
 #
 # Every step prints its number, what it is doing, and a live status line.
 # Full output goes to the log file. Progress for the Mac app is written when
@@ -29,8 +29,13 @@ TEAM_A_KEY="demo-team-a"
 TEAM_B_KEY="demo-team-b"
 AGW_VERSION="v1.8.1"
 GWAPI_VERSION="1.7.0"
+KAGENT_VERSION="1.1.0"
+KAGENT_URL="https://kagent.runai.localhost"
+AGENTGATEWAY_UI_URL="https://agentgateway.runai.localhost/ui/"
+PROMETHEUS_URL="https://prometheus.runai.localhost/graph"
 URL="https://${DOMAIN}"
 CHART_VERSION="3.0.30"
+KIND_NODE_IMAGE="kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5"
 ADMIN_EMAIL="admin@runai.localhost"
 ADMIN_PASSWORD="RunaiLocal1!"
 GPU_PRODUCT="NVIDIA-A10"
@@ -53,7 +58,7 @@ CREDS_FILE="${STATE_DIR}/credentials"
 mkdir -p "$STATE_DIR" "$LOG_DIR"
 export KUBECONFIG="$KUBECONFIG_FILE"
 
-TOTAL_STEPS=16
+TOTAL_STEPS=18
 STEP=0
 STEP_NAME=""
 STEP_T0=0
@@ -96,7 +101,7 @@ warn() { clear_line; printf '%s  %s!%s %s\n' "$(ts)" "$C_YELLOW" "$C_RESET" "$*"
 ok()   { clear_line; printf '%s  %s+%s %s\n' "$(ts)" "$C_GREEN" "$C_RESET" "$*"; log "OK   $*"; }
 
 banner() {
-  printf '\n%s%sRun:ai local%s  full platform %s\n' "$C_BOLD" "$C_BLUE" "$C_RESET" "$CHART_VERSION"
+  printf '\n%s%sai_lab.local%s  learning lab and demo  %s\n' "$C_BOLD" "$C_BLUE" "$C_RESET" "$CHART_VERSION"
   printf '%s  %s%s\n\n' "$C_DIM" "$*" "$C_RESET"
 }
 
@@ -280,7 +285,7 @@ print(next((c.get("status",{}).get("state") or "" for c in cs if c.get("name")==
 
 need_tools() {
   local missing=() t
-  for t in docker kind kubectl helm curl python3 openssl; do command -v "$t" >/dev/null 2>&1 || missing+=("$t"); done
+  for t in docker kind kubectl helm curl python3 openssl jq; do command -v "$t" >/dev/null 2>&1 || missing+=("$t"); done
   if (( ${#missing[@]} )); then
     fail "missing tools: ${missing[*]}"
   fi
@@ -354,7 +359,7 @@ ensure_homebrew() {
   installer="${helper_dir}/install.sh"
   cat >"$askpass" <<'EOF'
 #!/bin/bash
-osascript -e 'text returned of (display dialog "run:ai.local needs the Mac password to install Homebrew." default answer "" with hidden answer buttons {"Cancel", "Install"} default button "Install" with title "run:ai.local")'
+osascript -e 'text returned of (display dialog "ai_lab.local needs the Mac password to install Homebrew." default answer "" with hidden answer buttons {"Cancel", "Install"} default button "Install" with title "ai_lab.local")'
 EOF
   chmod 700 "$askpass"
   curl -fsSL --retry 3 https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$installer" >>"$LOG_FILE" 2>&1 \
@@ -378,13 +383,20 @@ EOF
 ensure_prerequisites() {
   ensure_homebrew
   local formula
-  for formula in kind kubernetes-cli helm docker; do
+  for formula in kind kubernetes-cli helm docker jq; do
     if ! brew list --formula "$formula" >/dev/null 2>&1; then
       info "installing ${formula}"
       brew_install "$formula"
     fi
   done
   hash -r
+  local kind_ver
+  kind_ver="$(kind version 2>/dev/null | awk '{print $2}' | sed 's/^v//')"
+  if [[ -n "$kind_ver" ]] && [[ "$(printf '%s\n' "0.33.0" "$kind_ver" | sort -V | head -n 1)" != "0.33.0" ]]; then
+    info "upgrading kind so the cluster can run Kubernetes 1.37"
+    brew upgrade kind >>"$LOG_FILE" 2>&1 || fail "could not upgrade kind"
+    hash -r
+  fi
   install_docker_desktop
   configure_docker_resources
   ok "required tools are installed"
@@ -655,6 +667,12 @@ fit_control_plane() {
       k -n runai-backend patch sts "$sts" --type json \
         -p '[{"op":"replace","path":"/spec/template/spec/containers/0/resources/requests/cpu","value":"200m"},{"op":"replace","path":"/spec/template/spec/containers/0/resources/requests/memory","value":"1Gi"}]' \
         >>"$LOG_FILE" 2>&1 || true
+      local pod="${sts}-0"
+      local cpu
+      cpu="$(k -n runai-backend get pod "$pod" -o jsonpath='{.spec.containers[0].resources.requests.cpu}' 2>/dev/null || true)"
+      if [[ -n "$cpu" && "$cpu" != "200m" ]]; then
+        k -n runai-backend delete pod "$pod" --wait=false >>"$LOG_FILE" 2>&1 || true
+      fi
     fi
   done
   k -n runai-backend rollout status sts/keycloak --timeout=180s >>"$LOG_FILE" 2>&1 || fail "Keycloak did not become ready" runai-backend
@@ -706,19 +724,26 @@ save_credentials() {
     printf 'GATEWAY_URL=%s\n' "$GATEWAY_URL"
     printf 'GATEWAY_KEY_A=%s\n' "$TEAM_A_KEY"
     printf 'GATEWAY_KEY_B=%s\n' "$TEAM_B_KEY"
+    printf 'KAGENT_URL=%s\n' "$KAGENT_URL"
+    printf 'AGENTGATEWAY_UI_URL=%s\n' "$AGENTGATEWAY_UI_URL"
+    printf 'PROMETHEUS_URL=%s\n' "$PROMETHEUS_URL"
   } >"$CREDS_FILE"
 }
 
 print_credentials() {
-  printf '\n  Run:ai and agentgateway are ready\n\n'
+  printf '\n  Run:ai, agentgateway, kagent and Agent Substrate are ready\n\n'
   printf '  URL         %s\n' "$URL"
   printf '  Username    %s\n' "$ADMIN_EMAIL"
   printf '  Password    %s\n' "$ADMIN_PASSWORD"
   printf '  Gateway     %s\n' "$GATEWAY_URL"
   printf '  Team A key  %s\n' "$TEAM_A_KEY"
   printf '  Team B key  %s\n' "$TEAM_B_KEY"
+  printf '  kagent      %s\n' "$KAGENT_URL"
+  printf '  agentgateway UI  %s\n' "$AGENTGATEWAY_UI_URL"
+  printf '  Prometheus  %s\n' "$PROMETHEUS_URL"
   printf '\n  The site uses a local certificate. If the browser warns, continue to the site.\n'
-  printf '  A request to the gateway without a key returns 401. Team B has a small token budget.\n\n'
+  printf '  A request to the gateway without a key returns 401. Team B has a small token budget.\n'
+  printf '  kagent is the agent dashboard. Agent Substrate runs each agent in a gVisor sandbox.\n\n'
 }
 
 mac_cpus() {
@@ -814,6 +839,9 @@ metadata:
   name: local-gateway
   namespace: agentgateway-system
 spec:
+  rawConfig:
+    config:
+      adminAddr: 0.0.0.0:15000
   service:
     spec:
       type: ClusterIP
@@ -997,6 +1025,540 @@ verify_agentgateway() {
   fail "team B did not reach the token budget"
 }
 
+ensure_kubectl_ate() {
+  local dest="${STATE_DIR}/bin/kubectl-ate"
+  local os arch
+  mkdir -p "${STATE_DIR}/bin"
+  export PATH="${STATE_DIR}/bin:${PATH}"
+  if [[ -x "$dest" ]]; then
+    return 0
+  fi
+  os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+  arch="$(uname -m)"
+  [[ "$arch" == "x86_64" ]] && arch="amd64"
+  [[ "$arch" == "aarch64" ]] && arch="arm64"
+  curl -fsSL -o "$dest" \
+    "https://github.com/kagent-dev/substrate/releases/download/v${KAGENT_VERSION}/kubectl-ate-${os}-${arch}" \
+    >>"$LOG_FILE" 2>&1 || fail "could not download kubectl-ate"
+  chmod 755 "$dest"
+  kubectl ate --help >>"$LOG_FILE" 2>&1 || fail "kubectl could not run the kubectl-ate plugin"
+}
+
+ensure_ca_pool() {
+  local name="$1" ns="$2" key_type="$3"
+  if k -n "$ns" get secret "$name" >/dev/null 2>&1; then
+    return 0
+  fi
+  kubectl ate --context "$CONTEXT" admin make-ca-pool --ca-id=1 --key-type="$key_type" \
+    --name="$name" --secret-namespace="$ns" >>"$LOG_FILE" 2>&1 \
+    || fail "could not create the ${name} identity pool"
+}
+
+ensure_jwt_pool() {
+  local name="$1" ns="$2"
+  if k -n "$ns" get secret "$name" >/dev/null 2>&1; then
+    return 0
+  fi
+  kubectl ate --context "$CONTEXT" admin make-jwt-pool --key-id=1 \
+    --name="$name" --secret-namespace="$ns" >>"$LOG_FILE" 2>&1 \
+    || fail "could not create the ${name} identity token pool"
+}
+
+schema_ready() {
+  local schema="$1"
+  k exec -n kagent deploy/postgres -- \
+    psql -U postgres -d kagent -tAc "select 1 from information_schema.schemata where schema_name='${schema}'" 2>/dev/null \
+    | grep -qx '1'
+}
+
+fit_for_agents() {
+  # kagent and Agent Substrate need spare requests. The Run:ai control plane
+  # already fills this laptop, so lower the remaining control-plane requests.
+  # Roll one pod at a time: a surge on a full node leaves the replacement Pending.
+  python3 - <<'PY' >>"$LOG_FILE" 2>&1 || fail "could not free memory for kagent and Agent Substrate" runai-backend
+import json, subprocess, time
+
+def kubectl(*args):
+    return subprocess.check_output(["kubectl", *args], text=True)
+
+def parse_mem(value):
+    value = str(value or "0")
+    if value.endswith("Ki"):
+        return int(float(value[:-2]) * 1024)
+    if value.endswith("Mi"):
+        return int(float(value[:-2]) * 1024 * 1024)
+    if value.endswith("Gi"):
+        return int(float(value[:-2]) * 1024 * 1024 * 1024)
+    try:
+        return int(value)
+    except ValueError:
+        return 0
+
+def parse_cpu(value):
+    value = str(value or "0")
+    if value.endswith("m"):
+        return int(value[:-1])
+    try:
+        return int(float(value) * 1000)
+    except ValueError:
+        return 0
+
+deploys = json.loads(kubectl("-n", "runai-backend", "get", "deploy", "-o", "json"))["items"]
+changed = []
+for deploy in deploys:
+    name = deploy["metadata"]["name"]
+    containers = deploy["spec"]["template"]["spec"].get("containers") or []
+    ops = []
+    for index, container in enumerate(containers):
+        requests = ((container.get("resources") or {}).get("requests") or {})
+        current_mem = parse_mem(requests.get("memory"))
+        target_mem = 256 * 1024 * 1024 if name.endswith("metrics-service") else 128 * 1024 * 1024
+        if current_mem > target_mem:
+            ops.append({
+                "op": "replace",
+                "path": f"/spec/template/spec/containers/{index}/resources/requests/memory",
+                "value": "256Mi" if target_mem == 256 * 1024 * 1024 else "128Mi",
+            })
+        if name.endswith("notifications-service") and parse_cpu(requests.get("cpu")) > 200:
+            ops.append({
+                "op": "replace",
+                "path": f"/spec/template/spec/containers/{index}/resources/requests/cpu",
+                "value": "200m",
+            })
+    if not ops:
+        continue
+    subprocess.check_call([
+        "kubectl", "-n", "runai-backend", "patch", "deploy", name, "--type", "json",
+        "-p", json.dumps([
+            {"op": "replace", "path": "/spec/strategy/rollingUpdate/maxSurge", "value": 0},
+            {"op": "replace", "path": "/spec/strategy/rollingUpdate/maxUnavailable", "value": 1},
+        ] + ops),
+    ])
+    changed.append(name)
+
+for name in changed:
+    subprocess.check_call([
+        "kubectl", "-n", "runai-backend", "rollout", "status", f"deploy/{name}", "--timeout=180s",
+    ])
+
+deadline = time.time() + 180
+while time.time() < deadline:
+    node = json.loads(kubectl("get", "node", "-o", "json"))["items"][0]
+    alloc = parse_mem(node["status"]["allocatable"]["memory"])
+    pods = json.loads(kubectl("get", "pods", "-A", "-o", "json"))["items"]
+    used = 0
+    pending = 0
+    for pod in pods:
+        phase = pod["status"].get("phase")
+        if phase in ("Succeeded", "Failed"):
+            continue
+        if phase == "Pending":
+            pending += 1
+        for container in pod["spec"].get("containers") or []:
+            used += parse_mem(((container.get("resources") or {}).get("requests") or {}).get("memory"))
+    if alloc - used >= 2 * 1024 * 1024 * 1024 and pending == 0:
+        break
+    time.sleep(3)
+else:
+    raise SystemExit("memory requests did not leave room for kagent")
+PY
+  ok "memory requests leave room for kagent and Agent Substrate"
+}
+
+keep_laptop_schedulable() {
+  # A reinstall restarts Keycloak. Agent Substrate's second API replica and the
+  # restored metrics request can take the memory Keycloak needs to start again.
+  local deploy
+  for deploy in ate-api-server ate-idp-server; do
+    if k -n ate-system get deploy "$deploy" >/dev/null 2>&1; then
+      k -n ate-system scale deploy "$deploy" --replicas=1 >>"$LOG_FILE" 2>&1 || true
+    fi
+  done
+  if k -n runai-backend get deploy runai-backend-metrics-service >/dev/null 2>&1; then
+    local current
+    current="$(k -n runai-backend get deploy runai-backend-metrics-service -o jsonpath='{.spec.template.spec.containers[0].resources.requests.memory}')"
+    if [[ "$current" != "256Mi" ]]; then
+      k -n runai-backend patch deploy runai-backend-metrics-service --type json \
+        -p '[{"op":"replace","path":"/spec/template/spec/containers/0/resources/requests/memory","value":"256Mi"}]' \
+        >>"$LOG_FILE" 2>&1 || true
+      k -n runai-backend delete pod -l app.kubernetes.io/name=metrics-service --wait=false >>"$LOG_FILE" 2>&1 || true
+    fi
+  fi
+  if k -n runai-backend get sts keycloak >/dev/null 2>&1; then
+    k -n runai-backend rollout status sts/keycloak --timeout=180s >>"$LOG_FILE" 2>&1 \
+      || fail "Keycloak did not become ready" runai-backend
+  fi
+}
+
+install_kagent() {
+  info "installing kagent and Agent Substrate ${KAGENT_VERSION}"
+  command -v jq >/dev/null 2>&1 || fail "jq is required to install kagent"
+  ensure_kubectl_ate
+  keep_laptop_schedulable
+  fit_for_agents
+
+  helm upgrade --install kagent-crds oci://ghcr.io/kagent-dev/kagent/helm/kagent-crds \
+    --kube-context "$CONTEXT" --version "$KAGENT_VERSION" \
+    --namespace kagent --create-namespace --wait >>"$LOG_FILE" 2>&1 \
+    || fail "could not install the kagent CRDs"
+  helm upgrade --install substrate-crds oci://ghcr.io/kagent-dev/substrate/helm/substrate-crds \
+    --kube-context "$CONTEXT" --version "$KAGENT_VERSION" \
+    --namespace ate-system --create-namespace --wait >>"$LOG_FILE" 2>&1 \
+    || fail "could not install the Agent Substrate CRDs"
+
+  k create namespace podcertificate-controller-system --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
+  local pool
+  for pool in service-dns-ca-pool postgres-ca-pool pod-identity-ca-pool; do
+    ensure_ca_pool "$pool" podcertificate-controller-system ED25519
+  done
+  ensure_jwt_pool actor-id-jwt-pool ate-system
+  ensure_ca_pool actor-id-ca-pool ate-system ED25519
+  ensure_ca_pool egress-mitm-ca-pool ate-system ECDSAP256
+
+  local actor_id_ca_root k8s_issuer
+  actor_id_ca_root="$(k get secret actor-id-ca-pool -n ate-system -o jsonpath='{.data.pool}' | base64 --decode \
+    | jq -r '.CAs[0].RootCertificateDER' | base64 --decode | openssl x509 -inform der -outform pem)"
+  k create secret generic actor-id-ca-certs -n ate-system \
+    --from-literal=ca.crt="${actor_id_ca_root}" --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+    || fail "could not store the actor identity certificate"
+  k8s_issuer="$(k get --raw /.well-known/openid-configuration | jq -r .issuer)"
+  k create configmap ate-api-authentication -n ate-system \
+    --from-literal=authentication.yaml="jwtProviders:
+- name: kubernetes
+  issuer: ${k8s_issuer}
+  audiences: [api.ate-system.svc]
+  certificateAuthorityFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+  discoveryTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+" --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+    || fail "could not configure Agent Substrate authentication"
+
+  helm upgrade --install substrate-podcert oci://ghcr.io/kagent-dev/substrate/helm/substrate-podcert \
+    --kube-context "$CONTEXT" --version "$KAGENT_VERSION" \
+    --namespace podcertificate-controller-system --wait --timeout 5m >>"$LOG_FILE" 2>&1 \
+    || fail "could not install the Agent Substrate certificate controller"
+
+  k apply -f - >>"$LOG_FILE" 2>&1 <<'YAML' || fail "could not start the local kagent database"
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: kagent
+spec:
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18-alpine
+          env:
+            - name: POSTGRES_PASSWORD
+              value: dev-admin-password
+            - name: POSTGRES_DB
+              value: kagent
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "kagent"]
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: kagent
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+YAML
+  k rollout status deploy/postgres -n kagent --timeout=180s >>"$LOG_FILE" 2>&1 \
+    || fail "the local kagent database did not start"
+
+  local setup_dir="${STATE_DIR}/kagent-setup"
+  mkdir -p "$setup_dir"
+  if ! schema_ready kagent; then
+    curl -fsSL -o "${setup_dir}/kagent-setup.sql" \
+      "https://raw.githubusercontent.com/kagent-dev/kagent/refs/tags/v${KAGENT_VERSION}/go/core/pkg/postgressetup/setup.sql" \
+      >>"$LOG_FILE" 2>&1 || fail "could not download the kagent database setup"
+    k exec -i -n kagent deploy/postgres -- \
+      env KAGENT_OWNER_PASSWORD=dev-kagent-owner KAGENT_READWRITE_PASSWORD=dev-kagent-rw \
+      psql -U postgres -d kagent --no-psqlrc --set=ON_ERROR_STOP=1 --single-transaction \
+      --set=kagent_schema=kagent \
+      --set=kagent_owner_role=kagent_owner --set=kagent_owner_user=kagent_owner_user \
+      --set=kagent_readwrite_role=kagent_readwrite --set=kagent_readwrite_user=kagent_readwrite_user \
+      --command='\getenv kagent_owner_password KAGENT_OWNER_PASSWORD' \
+      --command='\getenv kagent_readwrite_password KAGENT_READWRITE_PASSWORD' \
+      --file=/dev/stdin <"${setup_dir}/kagent-setup.sql" >>"$LOG_FILE" 2>&1 \
+      || fail "could not prepare the kagent database schema"
+  fi
+  if ! schema_ready substrate; then
+    curl -fsSL -o "${setup_dir}/substrate-setup.sql" \
+      "https://raw.githubusercontent.com/kagent-dev/substrate/refs/tags/v${KAGENT_VERSION}/pkg/postgressetup/setup.sql" \
+      >>"$LOG_FILE" 2>&1 || fail "could not download the Agent Substrate database setup"
+    k exec -i -n kagent deploy/postgres -- \
+      env SUBSTRATE_OWNER_PASSWORD=dev-substrate-owner SUBSTRATE_READWRITE_PASSWORD=dev-substrate-rw \
+      psql -U postgres -d kagent --no-psqlrc --set=ON_ERROR_STOP=1 --single-transaction \
+      --set=substrate_schema=substrate \
+      --set=substrate_owner_role=substrate_owner --set=substrate_owner_user=substrate_owner_user \
+      --set=substrate_readwrite_role=substrate_readwrite --set=substrate_readwrite_user=substrate_readwrite_user \
+      --command='\getenv substrate_owner_password SUBSTRATE_OWNER_PASSWORD' \
+      --command='\getenv substrate_readwrite_password SUBSTRATE_READWRITE_PASSWORD' \
+      --file=/dev/stdin <"${setup_dir}/substrate-setup.sql" >>"$LOG_FILE" 2>&1 \
+      || fail "could not prepare the Agent Substrate database schema"
+  fi
+
+  local db="postgres.kagent.svc:5432/kagent?sslmode=disable"
+  k create secret generic kagent-postgres-owner -n kagent \
+    --from-literal=ownerConnectionString="postgresql://kagent_owner_user:dev-kagent-owner@${db}" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
+  k create secret generic kagent-postgres-readwrite -n kagent \
+    --from-literal=readWriteConnectionString="postgresql://kagent_readwrite_user:dev-kagent-rw@${db}" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
+  k create secret generic substrate-postgres-owner -n ate-system \
+    --from-literal=ownerConnectionString="postgresql://substrate_owner_user:dev-substrate-owner@${db}" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
+  k create secret generic substrate-postgres-readwrite -n ate-system \
+    --from-literal=readWriteConnectionString="postgresql://substrate_readwrite_user:dev-substrate-rw@${db}" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
+
+  k create secret generic kagent-rustfs-credentials -n ate-system \
+    --from-literal=AWS_ACCESS_KEY_ID=rustfsadmin \
+    --from-literal=AWS_SECRET_ACCESS_KEY=rustfsadmin \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1
+
+  helm upgrade --install substrate-atelet oci://ghcr.io/kagent-dev/substrate/helm/substrate-atelet \
+    --kube-context "$CONTEXT" --version "$KAGENT_VERSION" --namespace ate-system \
+    --server-side=true --force-conflicts \
+    --wait --timeout 10m -f - >>"$LOG_FILE" 2>&1 <<'EOF' || fail "could not install the Agent Substrate node agent"
+preview:
+  - PerTemplateSnapshotLocation
+  - GoldenEgressPolicy
+objectStore:
+  backend: s3
+  endpoint: http://rustfs.ate-system.svc:9000
+  region: us-east-1
+  pathStyle: true
+  credentialsSecret: kagent-rustfs-credentials
+EOF
+  k rollout status daemonset/atelet -n ate-system --timeout=5m >>"$LOG_FILE" 2>&1 \
+    || fail "the Agent Substrate node agent did not start"
+
+  helm upgrade --install substrate oci://ghcr.io/kagent-dev/substrate/helm/substrate \
+    --kube-context "$CONTEXT" --version "$KAGENT_VERSION" --namespace ate-system \
+    --server-side=true --force-conflicts \
+    --timeout 10m -f - >>"$LOG_FILE" 2>&1 <<'EOF' || fail "could not install the Agent Substrate control plane"
+atelet:
+  enabled: false
+preview:
+  - PerTemplateSnapshotLocation
+  - GoldenEgressPolicy
+ateApi:
+  authorization:
+    bootstrapOwners:
+      - spiffe://cluster.local/ns/kagent/sa/kagent-controller
+      - system:serviceaccount:ate-system:ate-client
+atenetRouter:
+  ingressAllowedSPIFFEIDs:
+    - spiffe://cluster.local/ns/kagent/sa/kagent-controller
+credentialProvider:
+  namespacePolicies:
+    - atespace: kagent
+      allowedNamespaces: [kagent]
+EOF
+  keep_laptop_schedulable
+  k -n ate-system rollout status deploy/ate-api-server --timeout=180s >>"$LOG_FILE" 2>&1 \
+    || fail "the Agent Substrate API server did not start" ate-system
+  k -n ate-system rollout status deploy/ate-controller --timeout=180s >>"$LOG_FILE" 2>&1 \
+    || fail "the Agent Substrate controller did not start" ate-system
+
+  local model_key="${OPENAI_API_KEY:-local-demo-unused}"
+  if [[ -n "${OPENAI_API_KEY:-}" ]] || ! k -n kagent get secret kagent-openai >/dev/null 2>&1; then
+    k create secret generic kagent-openai -n kagent \
+      --from-literal=OPENAI_API_KEY="$model_key" \
+      --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+      || fail "could not store the kagent model key"
+  fi
+  k label namespace kagent ate.dev/api-access=true --overwrite >>"$LOG_FILE" 2>&1
+
+  helm upgrade --install kagent oci://ghcr.io/kagent-dev/kagent/helm/kagent \
+    --kube-context "$CONTEXT" --version "$KAGENT_VERSION" --namespace kagent --timeout 12m \
+    --server-side=true --force-conflicts \
+    -f - >>"$LOG_FILE" 2>&1 <<EOF || fail "could not install kagent"
+config:
+  server:
+    grpcReflection: true
+controller:
+  substrateClientCertificate:
+    enabled: true
+substrateWorkerPool:
+  create: true
+  workerImage: "ghcr.io/kagent-dev/substrate/ateworker-gvisor:v${KAGENT_VERSION}"
+harnesses:
+  enabled: true
+EOF
+  k rollout status deployment/kagent-controller -n kagent --timeout=300s >>"$LOG_FILE" 2>&1 \
+    || fail "the kagent controller did not start"
+
+  k -n kagent create secret tls kagent-tls \
+    --cert="$CERT_DIR/tls.crt" --key="$CERT_DIR/tls.key" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+    || fail "could not store the kagent certificate"
+  k apply -f - >>"$LOG_FILE" 2>&1 <<'YAML' || fail "could not publish the kagent dashboard"
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: kagent-ui
+  namespace: kagent
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - kagent.runai.localhost
+      secretName: kagent-tls
+  rules:
+    - host: kagent.runai.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kagent-ui
+                port:
+                  number: 8080
+YAML
+  ok "kagent and Agent Substrate are installed"
+}
+
+publish_component_uis() {
+  [[ -f "$CERT_DIR/tls.crt" && -f "$CERT_DIR/tls.key" ]] || fail "the local TLS certificate is missing"
+
+  k -n agentgateway-system create secret tls agentgateway-tls \
+    --cert="$CERT_DIR/tls.crt" --key="$CERT_DIR/tls.key" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+    || fail "could not store the agentgateway certificate"
+  k apply -f - >>"$LOG_FILE" 2>&1 <<'YAML' || fail "could not publish the agentgateway UI"
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentgateway-ui
+  namespace: agentgateway-system
+spec:
+  selector:
+    app.kubernetes.io/name: agentgateway-proxy
+    gateway.networking.k8s.io/gateway-name: agentgateway-proxy
+  ports:
+    - name: ui
+      port: 15000
+      targetPort: 15000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: agentgateway-ui
+  namespace: agentgateway-system
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - agentgateway.runai.localhost
+      secretName: agentgateway-tls
+  rules:
+    - host: agentgateway.runai.localhost
+      http:
+        paths:
+          - path: /ui
+            pathType: Prefix
+            backend:
+              service:
+                name: agentgateway-ui
+                port:
+                  number: 15000
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: agentgateway-ui
+                port:
+                  number: 15000
+YAML
+
+  k -n monitoring create secret tls prometheus-tls \
+    --cert="$CERT_DIR/tls.crt" --key="$CERT_DIR/tls.key" \
+    --dry-run=client -o yaml | k apply -f - >>"$LOG_FILE" 2>&1 \
+    || fail "could not store the Prometheus certificate"
+  k apply -f - >>"$LOG_FILE" 2>&1 <<'YAML' || fail "could not publish the Prometheus UI"
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prometheus-ui
+  namespace: monitoring
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - prometheus.runai.localhost
+      secretName: prometheus-tls
+  rules:
+    - host: prometheus.runai.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: prometheus-operator-kube-p-prometheus
+                port:
+                  number: 9090
+YAML
+}
+
+verify_component_uis() {
+  local code=""
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 "$AGENTGATEWAY_UI_URL" || true)"
+    [[ "$code" == "200" ]] && break
+    sleep 2
+  done
+  [[ "$code" == "200" ]] || fail "the agentgateway UI did not answer"
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 "$PROMETHEUS_URL" || true)"
+    [[ "$code" == "200" || "$code" == "302" ]] && break
+    sleep 2
+  done
+  [[ "$code" == "200" || "$code" == "302" ]] || fail "the Prometheus UI did not answer"
+  ok "agentgateway UI and Prometheus UI are ready"
+}
+
+verify_kagent() {
+  local code=""
+  local i
+  # Completed Job pods never become Ready, so wait only for pods that are still running.
+  k wait pods --all -n kagent --field-selector=status.phase=Running --for=condition=Ready --timeout=300s >>"$LOG_FILE" 2>&1 \
+    || fail "kagent pods are not ready" kagent
+  k wait pods --all -n ate-system --field-selector=status.phase=Running --for=condition=Ready --timeout=300s >>"$LOG_FILE" 2>&1 \
+    || fail "Agent Substrate pods are not ready" ate-system
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 "$KAGENT_URL/" || true)"
+    [[ "$code" == "200" ]] && break
+    sleep 2
+  done
+  [[ "$code" == "200" ]] || fail "the kagent dashboard did not answer"
+  ok "kagent dashboard is ready at ${KAGENT_URL}"
+}
+
 do_install() {
   LOG_FILE="${LOG_DIR}/full-install-$(date +%Y%m%d-%H%M%S).log"
   ln -sf "$LOG_FILE" "${LOG_DIR}/latest.log"
@@ -1049,11 +1611,18 @@ nodes:
         protocol: TCP
 YAML
     run_live kind "creating kind cluster ${CLUSTER}" \
-      kind create cluster --name "$CLUSTER" --config "$kind_cfg" --kubeconfig "$KUBECONFIG_FILE" --wait 180s \
+      kind create cluster --name "$CLUSTER" --config "$kind_cfg" --image "$KIND_NODE_IMAGE" --kubeconfig "$KUBECONFIG_FILE" --wait 180s \
       || fail "kind could not create the cluster"
   fi
   kind export kubeconfig --name "$CLUSTER" --kubeconfig "$KUBECONFIG_FILE" >>"$LOG_FILE" 2>&1
   wait_for 180 "waiting for the node to become Ready" kind check_nodes || fail "the node did not become Ready"
+  local kube_minor
+  kube_minor="$(k version -o json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin)["serverVersion"]["minor"])' 2>/dev/null || echo 0)"
+  kube_minor="${kube_minor%%[!0-9]*}"
+  (( kube_minor >= 37 )) || fail "the cluster is Kubernetes 1.${kube_minor}; kagent needs Kubernetes 1.37 or later. Delete everything and install again."
+  k api-resources --api-group=certificates.k8s.io 2>/dev/null | grep -q podcertificaterequests \
+    || fail "this cluster does not serve PodCertificateRequest, which Agent Substrate needs"
+  keep_laptop_schedulable
   step_end
 
   step_begin "Installing the ingress controller"
@@ -1168,8 +1737,11 @@ YAML
       --set nats.resources.limits.memory=1Gi \
       --set unleashEdge.enabled=false \
       ${hook_args[@]+"${hook_args[@]}"} \
+      --server-side=true --force-conflicts \
       --timeout 20m \
     || fail "could not install the control plane" runai-backend
+  fit_control_plane
+  keep_laptop_schedulable
   step_end
 
   step_begin "Waiting for the Run:ai UI"
@@ -1251,8 +1823,10 @@ except Exception:
       --set runai-engine.enabled=false \
       --set kai-resource-management.enabled=true \
       --set karta.enabled=true \
+      --server-side=true --force-conflicts \
       --timeout 20m \
     || fail "could not install the cluster services" runai
+  keep_laptop_schedulable
   step_end
 
   step_begin "Fitting services to this laptop"
@@ -1339,7 +1913,18 @@ PY
 
   step_begin "Verifying the agent gateway"
   verify_agentgateway
-  progress_write success "Run:ai and agentgateway are ready"
+  step_end
+
+  step_begin "Installing kagent and Agent Substrate"
+  install_kagent
+  step_end
+
+  step_begin "Verifying kagent"
+  verify_kagent
+  publish_component_uis
+  verify_component_uis
+  save_credentials
+  progress_write success "Run:ai, agentgateway, kagent and Agent Substrate are ready"
   step_end
 
   print_credentials
@@ -1360,6 +1945,42 @@ do_status() {
   if [[ -f "$CREDS_FILE" ]]; then print_credentials; fi
 }
 
+tool_version() {
+  local tool="$1" version=""
+  case "$tool" in
+    docker) version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+      [[ -n "$version" ]] || version="$(docker --version 2>/dev/null | awk '{print $3}' | tr -d ',')" ;;
+    kind) version="$(kind version 2>/dev/null | awk '{print $2; exit}')" ;;
+    kubectl) version="$(kubectl version --client 2>/dev/null | awk '/Client Version:/{print $3; exit}')" ;;
+    helm) version="$(helm version --short 2>/dev/null | head -n 1)" ;;
+  esac
+  printf '%s' "${version:-found}"
+}
+
+helm_release_version() {
+  local release="$1" namespace="$2" fallback="$3" version=""
+  if command -v helm >/dev/null 2>&1 && [[ -f "$KUBECONFIG_FILE" ]]; then
+    version="$(helm list --kubeconfig "$KUBECONFIG_FILE" -n "$namespace" -o json 2>/dev/null | python3 -c '
+import json, sys
+name = sys.argv[1]
+try:
+    rows = json.load(sys.stdin)
+except Exception:
+    rows = []
+for row in rows:
+    if row.get("name") == name:
+        app = (row.get("app_version") or "").strip()
+        chart = (row.get("chart") or "").strip()
+        if app:
+            print(app)
+        elif "-" in chart:
+            print(chart.rsplit("-", 1)[-1])
+        break
+' "$release")"
+  fi
+  printf '%s' "${version:-$fallback}"
+}
+
 do_check() {
   local ready=1
   report() {
@@ -1372,7 +1993,7 @@ do_check() {
     if [[ "$t" == "docker" ]] && ! docker_app_present; then
       report docker 0 "missing"
     elif command -v "$t" >/dev/null 2>&1; then
-      report "$t" 1 "$("$t" version --short 2>/dev/null || "$t" --version 2>/dev/null | head -n 1 || echo found)"
+      report "$t" 1 "$(tool_version "$t")"
     else
       report "$t" 0 "missing"
     fi
@@ -1405,19 +2026,31 @@ do_check() {
     report ports 0 "port 80 or 443 is already in use"
   fi
   if command -v kind >/dev/null 2>&1 && kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
-    report cluster 1 "Installed"
+    local cluster_version=""
+    cluster_version="$(kubectl --kubeconfig "$KUBECONFIG_FILE" get nodes -o jsonpath='{.items[0].status.nodeInfo.kubeletVersion}' 2>/dev/null || true)"
+    report cluster 1 "${cluster_version:-Installed}"
   else
     report cluster 0 "Not installed"
   fi
   if [[ -f "$CREDS_FILE" ]] && command -v kind >/dev/null 2>&1 && kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
-    report runai 1 "Installed"
+    report runai 1 "$(helm_release_version runai-backend runai-backend "$CHART_VERSION")"
   else
     report runai 0 "Not installed"
   fi
   if command -v kubectl >/dev/null 2>&1 && kubectl --kubeconfig "$KUBECONFIG_FILE" -n agentgateway-system get deploy agentgateway >/dev/null 2>&1; then
-    report agentgateway 1 "Installed"
+    report agentgateway 1 "$(helm_release_version agentgateway agentgateway-system "$AGW_VERSION")"
   else
     report agentgateway 0 "Not installed"
+  fi
+  if command -v kubectl >/dev/null 2>&1 && kubectl --kubeconfig "$KUBECONFIG_FILE" -n kagent get deploy kagent-controller >/dev/null 2>&1; then
+    report kagent 1 "$(helm_release_version kagent kagent "$KAGENT_VERSION")"
+  else
+    report kagent 0 "Not installed"
+  fi
+  if command -v kubectl >/dev/null 2>&1 && kubectl --kubeconfig "$KUBECONFIG_FILE" -n ate-system get daemonset atelet >/dev/null 2>&1; then
+    report substrate 1 "$(helm_release_version substrate ate-system "v${KAGENT_VERSION}")"
+  else
+    report substrate 0 "Not installed"
   fi
   printf 'READY=%s\n' "$ready"
 }
@@ -1429,11 +2062,10 @@ do_install_tools() {
 }
 
 do_credentials() {
-  if check_ui && [[ -f "$CREDS_FILE" ]]; then
-    cat "$CREDS_FILE"
-    exit 0
-  fi
   if check_ui && check_connected; then
+    mkdir -p "$LOG_DIR"
+    LOG_FILE="${LOG_DIR}/credentials.log"
+    publish_component_uis
     save_credentials
     cat "$CREDS_FILE"
     exit 0
@@ -1455,7 +2087,7 @@ do_delete() {
   banner "removing the local Run:ai platform"
   cat <<EOF
   This will delete:
-    - the kind cluster "${CLUSTER}", the Run:ai control plane and cluster services, and agentgateway
+    - the kind cluster "${CLUSTER}", the Run:ai control plane and cluster services, agentgateway, kagent and Agent Substrate
     - local certificates, kubeconfig and saved login details
     - Docker Desktop and its local data
     - kind, kubectl and helm
@@ -1496,7 +2128,7 @@ EOF
   remove_docker_and_tools
   step_end
 
-  progress_write success "Run:ai, agentgateway, Docker, kind, kubectl and helm were removed"
+  progress_write success "Run:ai, agentgateway, kagent, Agent Substrate, Docker, kind, kubectl and helm were removed"
   printf '\n  Everything was removed. Logs are kept in %s\n\n' "$LOG_DIR"
 }
 
