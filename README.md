@@ -46,6 +46,8 @@ When every component is already installed, Start installation stays unavailable.
 
 Day-to-day use cases for the learning lab and demo are in [docs/demo-use-cases.he.md](docs/demo-use-cases.he.md) and [docs/demo-use-cases.en.md](docs/demo-use-cases.en.md).
 
+The installed versions and configuration of this lab are in [docs/installed-configuration.en.md](docs/installed-configuration.en.md).
+
 ## Build
 
 The build needs the Xcode command line tools.
