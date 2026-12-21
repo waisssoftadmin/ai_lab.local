@@ -1,0 +1,17 @@
+# fake-gpu-operator 0.2.1 values. topology.nodePools is a map keyed by pool name.
+# Nodes join a pool when run.ai/simulated-gpu-node-pool equals that key.
+gpuOperator:
+  enabled: false
+nvidiaDraDriver:
+  enabled: false
+topology:
+  nodePoolLabelKey: run.ai/simulated-gpu-node-pool
+  nodePools:
+    training:
+      gpuProduct: Tesla-A10
+      gpuCount: 4
+      gpuMemory: 23028
+    inference:
+      gpuProduct: Tesla-A10
+      gpuCount: 4
+      gpuMemory: 23028
